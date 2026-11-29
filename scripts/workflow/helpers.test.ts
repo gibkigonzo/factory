@@ -11,7 +11,7 @@ import { buildEvidence } from './evidence.ts';
 import { toJsonSchema } from './jsonschema.ts';
 import { branchName, implementerTools, pathProblems } from './patch.ts';
 import { assessPrompt, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
-import { latestMarked, lineProblemBlock, parseLineProblems, planComment, PLAN_MARKER, prBody } from './render.ts';
+import { latestMarked, lineProblemBlock, parseLineProblems, planComment, PLAN_MARKER, prBody, questionLines } from './render.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 import { parseDependencies, parseSpec } from './spec.ts';
 import { configWith, fullEvidence } from '../risk/fixtures.ts';
@@ -206,7 +206,7 @@ describe('polecenia właściciela dla recenzentów', () => {
   it('każdy recenzent widzi /change właściciela jako decyzję ważniejszą od specu; pusty plik nie dodaje linii', () => {
     const work = mkdtempSync(join(tmpdir(), 'factory-owner-prompt-'));
     try {
-      const line = /Polecenia właściciela w tym PR .*`.*owner\.md`.*ważniejsze jest polecenie/;
+      const line = /Polecenia właściciela \(`\/change` w tym PR i `\/plan` w issue.*`.*owner\.md`.*ważniejsze jest polecenie/;
       assert.doesNotMatch(reviewPrompt({ work, agent: 'review-spec' }), line);
       writeFileSync(join(work, 'owner.md'), '\n');
       assert.doesNotMatch(reviewPrompt({ work, agent: 'review-spec' }), line);
@@ -217,10 +217,22 @@ describe('polecenia właściciela dla recenzentów', () => {
     }
   });
 
+  it('planer widzi uwagi /plan właściciela i odpowiada na nie; bez uwag prompt się nie zmienia', () => {
+    const work = mkdtempSync(join(tmpdir(), 'factory-owner-plan-'));
+    try {
+      const line = /Uwagi właściciela do planu \(`\/plan`, od najstarszego\): `.*owner\.md`.*Na każdą odpowiedz w `replies`/;
+      assert.doesNotMatch(planPrompt({ work, issue: 12 }), line);
+      writeFileSync(join(work, 'owner.md'), '### 2026-11-29 18:00 UTC\n\n/plan czemu keyring@3, a nie keyring@4?\n');
+      assert.match(planPrompt({ work, issue: 12 }), line);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+
   it('oceniacz ryzyka też widzi /change właściciela; bez poleceń prompt się nie zmienia', () => {
     const work = mkdtempSync(join(tmpdir(), 'factory-owner-assess-'));
     try {
-      const line = /Polecenia właściciela w tym PR .*`.*owner\.md`.*ważniejsze od specu/;
+      const line = /Polecenia właściciela \(`\/change` w tym PR i `\/plan` w issue.*`.*owner\.md`.*ważniejsze od specu/;
       assert.doesNotMatch(assessPrompt({ work }), line);
       writeFileSync(join(work, 'owner.md'), '\n');
       assert.doesNotMatch(assessPrompt({ work }), line);
@@ -276,7 +288,7 @@ describe('teksty publikowane przez workflow', () => {
     summary: 'Formularz kontaktowy.',
     expected_level: 'Low',
     size: { lines: 40, files: 2 },
-    questions: ['Jaki tekst potwierdzenia?'],
+    questions: [{ question: 'Jaki tekst potwierdzenia?', options: ['Dziękujemy', 'Wysłano'], recommended: 2 }],
   };
 
   it('komentarz z planem zawiera znacznik i blok JSON do odczytu przez implementera', () => {
@@ -294,12 +306,59 @@ describe('teksty publikowane przez workflow', () => {
     assert.equal((found as { summary: string }).summary, 'Formularz kontaktowy.');
   });
 
+  it('pytanie ma opcje z literami, rekomendację i podpowiedź odpowiedzi komendą', () => {
+    const comment = planComment(plan);
+    assert.match(comment, /\*\*Pytanie do Ciebie:\*\* Jaki tekst potwierdzenia\?\n\n- \*\*A\.\*\* Dziękujemy\n- \*\*B\.\*\* Wysłano _\(rekomendacja\)_/);
+    assert.match(comment, /Odpowiedz komentarzem `\/plan <odpowiedź>`, np\. `\/plan B`/);
+    const two = questionLines(
+      [
+        { question: 'Kolor?', options: ['niebieski', 'zielony'], recommended: 1 },
+        { question: 'Ikona <!-- factory:plan -->?', options: ['tak', 'nie', 'później'], recommended: 3 },
+      ],
+      '/change',
+    ).join('\n');
+    assert.match(two, /^\*\*Pytania do Ciebie:\*\*\n\n\*\*1\. Kolor\?\*\*/);
+    assert.match(two, /np\. `\/change 1A, 2C`/);
+    assert.doesNotMatch(two, /<!--/, 'tekst agenta nie wstawia znaczników taśmy');
+  });
+
+  it('plan pokazuje decyzje z odrzuconymi opcjami i odpowiedzi na uwagi właściciela', () => {
+    const planned = {
+      ...plan,
+      decision: 'planned',
+      questions: [],
+      decisions: [{ choice: 'keyring@4 z magazynem Androida', reason: 'wersja 3 nie ma magazynu dla Androida.', rejected: ['keyring@3 z android-keyring: mała skrzynia jednej osoby'] }],
+      replies: [{ remark: 'czemu keyring@3?', reply: 'Zmieniam na keyring@4, bo tylko on ma magazyn dla Androida.' }],
+    };
+    const comment = planComment(planned, undefined, [], 'approval');
+    assert.match(comment, /\*\*Decyzje i alternatywy:\*\*\n- \*\*keyring@4 z magazynem Androida\*\*: wersja 3 nie ma magazynu dla Androida\. Odrzucone: keyring@3 z android-keyring: mała skrzynia jednej osoby\./);
+    assert.match(comment, /\*\*Odpowiedzi na Twoje uwagi:\*\*\n- _„czemu keyring@3\?”_ → Zmieniam na keyring@4/);
+    assert.ok(comment.indexOf('Odpowiedzi na Twoje uwagi') < comment.indexOf('Decyzje i alternatywy'));
+    assert.match(comment, /Napisz w tym issue `\/plan <pytanie albo uwaga>`/, 'plan czeka: jest okno na dyskusję');
+    assert.doesNotMatch(planComment(planned), /\/plan <pytanie/, 'plan rusza od razu: poprawka idzie przez /change w PR');
+  });
+
   it('opis PR zamyka issue i ma dowody', () => {
     const body = prBody({ issue: 4, status: 'done', bugfix: false, acceptance: [{ criterion: 'a', evidence: 'test: b' }], assumptions: [], summary: 'Nowy formularz.' });
     assert.match(body, /^<!-- factory:implementation -->\nCloses #4\n\nNowy formularz\./);
     assert.match(body, /- a → test: b/);
     const parsed = parseOutput('implementation', body, 'pr.md');
     assert.ok(parsed.ok, parsed.ok ? '' : parsed.errors.join('\n'));
+  });
+
+  it('pytanie implementera: odpowiedź /plan przed PR, /change w rundzie PR, nic bez pytania', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory-question-'));
+    try {
+      const file = join(dir, 'implementation.json');
+      const run = (args: string[]) => spawnSync(process.execPath, [new URL('./cli.ts', import.meta.url).pathname, 'question-block', '--implementation', file, ...args], { encoding: 'utf8' });
+      writeFileSync(file, JSON.stringify({ status: 'blocked', blocker: 'decyzja', question: { question: 'Dopuścić uprawnienie?', options: ['tak', 'nie'], recommended: 1 } }));
+      assert.match(run(['--pr', '']).stdout, /\*\*Pytanie do Ciebie:\*\* Dopuścić uprawnienie\?[\s\S]*`\/plan A`/);
+      assert.match(run(['--pr', '21']).stdout, /`\/change A`/);
+      writeFileSync(file, JSON.stringify({ status: 'blocked', blocker: 'brak narzędzia' }));
+      assert.equal(run(['--pr', '']).stdout.trim(), '');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('raport ryzyka na telefon: poziom, reguły, panel', () => {

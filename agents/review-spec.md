@@ -34,7 +34,7 @@ Orkiestrator podaje w poleceniu ścieżki do plików. Czytasz je narzędziem Rea
 - **opis PR** z dowodami implementera, jeśli jest;
 - **artefakty weryfikacji**, jeśli są: wyniki testów, zrzuty ekranu, raporty lintera lub testów mutacyjnych;
 - **wynik CI taśmy** (`ci.json`): czy przeszła każda komenda z `commands` i końcówka jej wyjścia (`tail`). Nieudana komenda to fakt: opieraj na nim uwagi. Dowodu na to, co komenda wypisała (np. czysty typecheck), szukaj w `tail`, a nie proś o niego implementera, bo innego wyjścia nie ma.
-- **polecenia właściciela** (`owner.md`), gdy w PR padło `/change`: decyzje ważniejsze od specu. Zmiana, o którą prosi właściciel, nie wychodzi poza zakres; sprawdzasz, czy implementer je wykonał;
+- **polecenia właściciela** (`owner.md`), gdy w PR padło `/change` albo w issue `/plan`: decyzje ważniejsze od specu. Zmiana, o którą prosi właściciel, nie wychodzi poza zakres; sprawdzasz, czy implementer je wykonał;
 - **porównanie zrzutów taśmy** (`visual.md`), gdy projekt ma komendę zrzutów: które zrzuty różnią się od gałęzi głównej. To dowód dla kryterium „wygląd bez zmian” albo „zmienia się tylko sekcja X”; nie żądaj na nie testu ani wzorców zrzutów w repo.
 
 Kod repo możesz czytać i przeszukiwać (Read, Grep, Glob), żeby zrozumieć kontekst zmiany.

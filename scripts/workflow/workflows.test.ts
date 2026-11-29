@@ -232,8 +232,8 @@ describe('workflowy fabryki', () => {
 
   it('poprawka w PR zdejmuje z issue etykietę blocked po wcześniejszej blokadzie', () => {
     const run = (workflows.implement!.data.jobs.publish!.steps ?? []).find((step) => step.run?.includes('pr-body'))!.run!;
-    assert.match(run, /gh issue edit "\$ISSUE" --remove-label blocked/);
-    assert.ok(run.indexOf('--remove-label blocked') > run.indexOf('gh pr edit "$PR" --body-file'), 'dopiero po publikacji poprawki');
+    assert.match(run, /for name in blocked question; do gh issue edit "\$ISSUE" --remove-label "\$name"/);
+    assert.ok(run.indexOf('for name in blocked question') > run.indexOf('gh pr edit "$PR" --body-file'), 'dopiero po publikacji poprawki');
   });
 
   it('komendy bez rozróżniania wielkości liter, z odpowiedzią na nieznaną; /start bez zatrzymania sprawdza kolejkę', () => {
@@ -250,7 +250,7 @@ describe('workflowy fabryki', () => {
 
   it('/release: tylko patch, minor albo major i tylko workflow wydania projektu z gałęzi głównej', () => {
     const { text } = workflows.commands!;
-    assert.match(text, /\(approve\|veto\|reject\|change\|split\|stop\|start\|release\)/);
+    assert.match(text, /\(approve\|veto\|reject\|change\|plan\|split\|stop\|start\|release\)/);
     assert.match(text, /BUMP=\$\{BUMP:-patch\}/);
     assert.match(text, /patch\|minor\|major\) ;;/);
     assert.match(text, /gh workflow run release\.yml --ref "\$DEFAULT" -f bump="\$BUMP"/);
@@ -296,32 +296,64 @@ describe('workflowy fabryki', () => {
     assert.ok(conflicts && conflicts['continue-on-error'], 'błąd wykrywania nie zatrzymuje kolejki');
   });
 
-  it('każdy recenzent dostaje polecenia /change właściciela i kont zaufanych, od najstarszego', () => {
-    const review = workflows.review!.text;
-    const block = /^ +(jq -rs --arg trusted [\s\S]*?> "\$W\/owner\.md")$/m.exec(review)?.[1];
-    assert.ok(block, 'krok zapisuje owner.md');
+  it('polecenia właściciela i kont zaufanych od najstarszego: /change z PR i /plan z issue dla recenzentów, /plan dla planera', () => {
+    assert.match(workflows.review!.text, /owner-notes\.sh" ",\$OWNER,\$EXTRA," \\\n\s*"\$RUNNER_TEMP\/comments\.jsonl=change" "\$RUNNER_TEMP\/issue-comments\.jsonl=plan" > "\$W\/owner\.md"/);
+    assert.match(workflows.plan!.text, /owner-notes\.sh" ",\$OWNER,\$EXTRA," "\$RUNNER_TEMP\/comments\.jsonl=plan" > "\$W\/owner\.md"/);
     const dir = mkdtempSync(join(tmpdir(), 'factory-owner-'));
     try {
-      const comments = [
+      const pr = [
         { login: 'wlasciciel', body: '/change Usuń test pikselowy.\nDruga linia', created_at: '2026-11-14T07:30:12Z' },
         { login: 'github-actions[bot]', body: '<!-- factory:round -->\nuwagi', created_at: '2026-11-14T07:31:00Z' },
         { login: 'obcy', body: '/change zrób coś innego', created_at: '2026-11-14T07:32:00Z' },
         { login: 'pomocnik', body: '/Change, popraw odstęp', created_at: '2026-11-14T07:33:00Z' },
         { login: 'wlasciciel', body: 'Uwaga: /change w środku zdania', created_at: '2026-11-14T07:29:00Z' },
+        { login: 'wlasciciel', body: '/plan w PR się nie liczy', created_at: '2026-11-14T07:34:00Z' },
       ];
-      writeFileSync(join(dir, 'comments.jsonl'), comments.map((c) => JSON.stringify(c)).join('\n'));
-      const run = spawnSync('bash', ['-c', block!.replace(/\\\n\s*/g, ' ')], {
-        env: { ...process.env, OWNER: 'wlasciciel', EXTRA: 'pomocnik', RUNNER_TEMP: dir, W: dir },
-        encoding: 'utf8',
-      });
-      assert.equal(run.status, 0, run.stderr);
+      const issue = [
+        { login: 'wlasciciel', body: '/plan czemu keyring@3?', created_at: '2026-11-13T10:00:00Z' },
+        { login: 'wlasciciel', body: '/change w issue się nie liczy', created_at: '2026-11-13T10:01:00Z' },
+        { login: 'obcy', body: '/plan zrób inaczej', created_at: '2026-11-13T10:02:00Z' },
+      ];
+      const write = (name: string, rows: object[]) => writeFileSync(join(dir, name), rows.map((c) => JSON.stringify(c)).join('\n'));
+      write('pr.jsonl', pr);
+      write('issue.jsonl', issue);
+      const notes = (...pairs: string[]) => {
+        const run = spawnSync('bash', [join(ROOT, 'scripts/workflow/owner-notes.sh'), ',wlasciciel,pomocnik,', ...pairs], { encoding: 'utf8' });
+        assert.equal(run.status, 0, run.stderr);
+        return run.stdout;
+      };
       assert.equal(
-        readFileSync(join(dir, 'owner.md'), 'utf8'),
-        '### 2026-11-14 07:30 UTC\n\n/change Usuń test pikselowy.\nDruga linia\n\n### 2026-11-14 07:33 UTC\n\n/Change, popraw odstęp\n',
+        notes(`${join(dir, 'pr.jsonl')}=change`, `${join(dir, 'issue.jsonl')}=plan`),
+        '### 2026-11-13 10:00 UTC\n\n/plan czemu keyring@3?\n\n### 2026-11-14 07:30 UTC\n\n/change Usuń test pikselowy.\nDruga linia\n\n### 2026-11-14 07:33 UTC\n\n/Change, popraw odstęp\n',
       );
+      assert.equal(notes(`${join(dir, 'issue.jsonl')}=plan`), '### 2026-11-13 10:00 UTC\n\n/plan czemu keyring@3?\n');
+      assert.equal(notes(`${join(dir, 'brak.jsonl')}=plan`).trim(), '', 'brak komentarzy to pusty plik');
+      const bad = spawnSync('bash', [join(ROOT, 'scripts/workflow/owner-notes.sh'), ',a,', `${join(dir, 'pr.jsonl')}=change|.*`], { encoding: 'utf8' });
+      assert.notEqual(bad.status, 0, 'lista komend nie wstrzyknie wyrażenia regularnego');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('/plan w issue: nowy plan z uwagą właściciela, tylko gdy plan czeka; w PR i w trakcie pracy odpowiada, co zrobić', () => {
+    const text = workflows.commands!.text;
+    const block = /\n {12}plan\)\n([\s\S]*?)\n {14};;/.exec(text)?.[1] ?? '';
+    assert.match(block, /IS_PR" = true \]; then gh pr comment "\$NUMBER" --body "\\`\/plan\\` działa w issue\. W PR napisz \\`\/change <uwagi>\\`/);
+    assert.match(block, /Zadanie ma już PR #\$OPEN: tam napisz/);
+    assert.match(block, /Plan właśnie powstaje/);
+    assert.match(block, /Za późno na \\`\/plan\\`: implementer już pracuje/);
+    assert.match(block, /for name in question blocked needs-approval queued factory:approved; do unlabel "\$name"; done/);
+    assert.match(block, /gh workflow run "\$WORKFLOW" --ref "\$DEFAULT" -f stage=plan -f issue="\$NUMBER" -f note="\$COMMENT"/);
+    assert.ok(block.indexOf('Za późno') < block.indexOf('stage=plan'), 'najpierw sprawdzenie, potem nowy plan');
+  });
+
+  it('pytanie do właściciela: etykieta question przy pytaniu planera i implementera, zdejmowana przy nowym planie i po PR', () => {
+    const plan = workflows.plan!.text;
+    assert.match(plan, /blocked\)\n[\s\S]*?gh issue edit "\$ISSUE" --add-label blocked --add-label question/);
+    assert.match(plan, /for label in ready blocked needs-approval queued question; do gh issue edit "\$ISSUE" --remove-label/);
+    const implement = workflows.implement!.text;
+    assert.match(implement, /cli\.ts" question-block --implementation "\$W\/implementation\.json" --pr "\$PR"/);
+    assert.match(implement, /if \[ -n "\$\{QUESTION\/\/\[\[:space:\]\]\/\}" \]; then gh label create question --force/);
   });
 
   it('dwa poziomy ryzyka: etykiety risk:low i risk:high, a /veto odpowiada, że okna weta nie ma', () => {
@@ -580,7 +612,7 @@ describe('wzorzec workflowu projektu', () => {
     assert.match(run, /<!-- factory:paused %s -->/);
     assert.match(run, /--add-label factory:paused/);
     const commands = workflows.commands!.text;
-    assert.match(commands, /\/\(approve\|veto\|reject\|change\|split\|stop\|start\|release\)/);
+    assert.match(commands, /\/\(approve\|veto\|reject\|change\|plan\|split\|stop\|start\|release\)/);
     assert.match(commands, /gh issue create --title 'Taśma zatrzymana' --label factory:stopped/);
     assert.match(commands, /bash \.factory-src\/scripts\/workflow\/resume\.sh \$STOPS/, '/start wznawia przez wspólny skrypt');
     const resume = readFileSync(new URL('./resume.sh', import.meta.url), 'utf8');

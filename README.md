@@ -7,7 +7,7 @@ Fabryka do wytwarzania oprogramowania, oparta na Claude Code i GitHub Actions. Z
 ## Co potrafi
 
 - **Spec z rozmowy, także z telefonu.** Skill `spec-writer` zapisuje pomysł jako notatkę albo dopytuje w krótkich rundach i zakłada issue z kryteriami akceptacji, które da się sprawdzić maszynowo. W sesji backlogu robi spece z wielu notatek naraz: sprawdza sprzeczności i zależności między nimi, a paczkę uruchamiasz jedną zgodą. Taśmę uruchamiasz Ty, etykietą `ready`.
-- **Plan i implementacja.** Planer rozpisuje pliki, testy i dowody, a za duże zadanie dzieli. Implementer pisze kod i testy w PR z gałęzi `factory/<numer>-<nazwa>` albo zgłasza blokadę zamiast połowicznego PR.
+- **Plan i implementacja.** Planer rozpisuje pliki, testy i dowody, uzasadnia decyzje odrzuconymi opcjami, a za duże zadanie dzieli. Gdy decyzja należy do Ciebie, pyta w issue z opcjami i rekomendacją, a Ty odpowiadasz albo kierujesz plan komendą `/plan`. Implementer pisze kod i testy w PR z gałęzi `factory/<numer>-<nazwa>` albo zgłasza blokadę zamiast połowicznego PR.
 - **Recenzja.** CI uruchamia komendy projektu, a pięć perspektyw (poprawność, testy, bezpieczeństwo, utrzymanie, zgodność ze specem) ocenia PR, każda w świeżym kontekście. Projekt może dodać kolejne, np. recenzenta wyglądu na zrzutach ekranu.
 - **Jakość całego projektu.** Skrypt pokazuje recenzentom powtórzenia kodu i elementów widoku, które wprowadza PR, a co 5 scalonych PR przegląd architektury proponuje refaktor jako notatki do backlogu.
 - **Pętla poprawek.** Czerwone CI, prośba recenzenta albo jego uwaga `medium` odsyła PR do implementera, do 3 rund. Drobne uwagi po merge'u trafiają do notatki w backlogu. Konflikty z gałęzią główną taśma rozwiązuje sama.
@@ -47,6 +47,7 @@ Potrzebujesz repo projektu na GitHubie (w prywatnym taśma zużywa minuty Action
 | `queued` | czeka w kolejce (zadania z „Zależy od”, wspólne pliki, `wip_limit` albo dzienny limit); ruszy samo |
 | `needs-approval` | plan dodaje pakiety; czeka na Twoje `/approve` |
 | `blocked` | potrzebna Twoja decyzja; powód w komentarzu |
+| `question` | razem z `blocked`: pytanie z opcjami i rekomendacją; odpowiadasz komendą `/plan` (w PR: `/change`) |
 | `split` | planer podzielił zadanie na mniejsze issue |
 | `factory:paused` | taśma stoi, a etap czeka na wznowienie (też w PR) |
 | `factory:stopped` | issue zatrzymania taśmy: otwarte, dopóki taśma stoi |
@@ -58,6 +59,7 @@ W PR: `risk:low` albo `risk:high`, `factory:round-N` (runda poprawek), `factory:
 | `/approve` | issue z `needs-approval` | zgoda na nowe pakiety z planu |
 | `/approve` | PR | etykieta `factory:approved`; po trybie cienia pozwoli scalić PR z High |
 | `/change <opis>` | PR | runda poprawek według Twojego opisu |
+| `/plan <uwaga>` | issue, którego plan czeka (zgoda, kolejka, pytanie, blokada) | pytanie, odpowiedź albo polecenie do planu: planer robi nowy plan, odpowiada w nim na uwagę, a uwaga trafia też do recenzentów jako Twoja decyzja |
 | `/reject` | issue albo PR | odrzuca zadanie, zamyka PR i zwalnia kolejkę |
 | `/split` | issue | planer dzieli zadanie na mniejsze issue |
 | `/stop <powód>` | issue albo PR | zatrzymuje taśmę; dziennik i komendy działają dalej |
@@ -123,6 +125,13 @@ flowchart TD
 ```
 
 Po wyjściu z trybu cienia merger scali Low od razu, a High zostawi Tobie. Scala deterministyczny skrypt, nie model. Etapy mówią, który Low scala się sam: najpierw treści (dokumentacja, testy, teksty, poprawki zależności), potem kod.
+
+### Dyskusja o planie
+
+- **Decyzje i alternatywy.** Plan wymienia decyzje, których spec nie przesądza: wybór, powód i odrzucone opcje. Plan z nowymi pakietami zawsze uzasadnia ich wybór.
+- **Pytanie zamiast zgadywania.** Gdy wybór zmienia zachowanie widoczne dla Ciebie albo spec przesądza go inaczej, niż się da, planer albo implementer pyta w issue: opcje ze skutkiem i rekomendacja, etykiety `blocked` i `question`. Inne zadania idą w tym czasie dalej.
+- **`/plan <uwaga>`.** Póki plan czeka (zgoda, kolejka, pytanie), odpowiadasz literą opcji albo własnymi słowami, pytasz „dlaczego” albo zmieniasz kierunek. Planer robi nowy plan i odpowiada na każdą uwagę w sekcji „Odpowiedzi na Twoje uwagi”. Uwagi z `/plan` dostają też recenzenci i oceniacz ryzyka, tak jak `/change`. Plan, który od razu idzie do implementera, poprawiasz przez `/change` w PR.
+- **Dłuższa rozmowa** toczy się w sesji Claude Code na repo projektu, a jej wynik trafia do GitHuba: zmiana wymagań do specu, za Twoją zgodą, a uwaga do planu jako komentarz `/plan`.
 
 ### Pętla poprawek i blokady
 

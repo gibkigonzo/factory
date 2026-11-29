@@ -59,6 +59,7 @@ jobs:
       usage: ${{ steps.usage.outputs.usage }}
       over_budget: ${{ steps.budget.outputs.skip }}
       line: ${{ steps.collect.outputs.line }}
+      question: ${{ steps.collect.outputs.question }}
       kind: ${{ steps.data.outputs.kind }}
       limited: ${{ steps.limit.outputs.limited }}
       until: ${{ steps.limit.outputs.until }}
@@ -344,6 +345,8 @@ jobs:
             echo "implementation<<FACTORY_EOF"; cat "$W/implementation.json"; echo "FACTORY_EOF"
             # Problem taśmy (narzędzia, komendy projektu) do komentarza z blokadą; przy PR trafia do opisu PR.
             echo "line<<FACTORY_EOF"; node "$F/scripts/workflow/cli.ts" line-problem --stage implement --implementation "$W/implementation.json"; echo; echo "FACTORY_EOF"
+            # Pytanie do właściciela z opcjami i rekomendacją, gdy blokada to decyzja właściciela.
+            echo "question<<FACTORY_EOF"; node "$F/scripts/workflow/cli.ts" question-block --implementation "$W/implementation.json" --pr "$PR"; echo; echo "FACTORY_EOF"
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -454,7 +457,7 @@ jobs:
             fi
           fi
           # Poprawka po wcześniejszej blokadzie (np. /change) trafiła do PR, więc zadanie nie jest już zablokowane.
-          gh issue edit "$ISSUE" --remove-label blocked >/dev/null 2>&1 || true
+          for name in blocked question; do gh issue edit "$ISSUE" --remove-label "$name" >/dev/null 2>&1 || true; done
           gh workflow run "$WORKFLOW" --ref "$DEFAULT" -f stage=review -f pr="$PR"
 
   # Limit subskrypcji Claude: etap czeka na reset zamiast blokady. Zapis jak przy /stop (factory:paused) i issue
@@ -514,11 +517,15 @@ jobs:
           BLOCKER: ${{ needs.implement.outputs.blocker }}
           USAGE: ${{ needs.implement.outputs.usage }}
           LINE: ${{ needs.implement.outputs.line }}
+          QUESTION: ${{ needs.implement.outputs.question }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           WORKFLOW: ${{ inputs.workflow }}
         run: |
           REASON=${BLOCKER:-implementer nie wprowadził żadnej zmiany.}
-          if [ -n "$PR" ]; then
+          if [ -n "${QUESTION//[[:space:]]/}" ]; then
+            # Decyzja właściciela: pytanie z opcjami zamiast samej blokady; odpowiedź uruchamia kolejną próbę.
+            NEXT="$QUESTION"
+          elif [ -n "$PR" ]; then
             NEXT="Poprawka nie trafiła do PR #$PR, a recenzja nie ruszyła. Po usunięciu przeszkody napisz /change w PR."
           else
             NEXT="PR nie powstał, a recenzja nie ruszyła. Po usunięciu przeszkody nadaj issue etykietę \`ready\` jeszcze raz."
@@ -531,6 +538,7 @@ jobs:
           fi
           gh label create blocked --force >/dev/null
           gh issue edit "$ISSUE" --add-label blocked
+          if [ -n "${QUESTION//[[:space:]]/}" ]; then gh label create question --force >/dev/null; gh issue edit "$ISSUE" --add-label question; fi
           gh issue comment "$ISSUE" --body-file body.md
           if [ -n "$PR" ]; then gh pr comment "$PR" --body-file body.md; fi
           # Zablokowane zadanie zwalnia miejsce w kolejce.

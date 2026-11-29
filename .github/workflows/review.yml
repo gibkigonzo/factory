@@ -268,16 +268,17 @@ jobs:
               (.login == "github-actions[bot]" and (.body | startswith("<!-- factory:round -->")))
               or (.login == $owner and (.body | split("\n")[0] | test("^\\s*/change([\\s:,.!]|$)"; "i"))))]
               | sort_by(.created_at) | last | .body // ""' "$RUNNER_TEMP/comments.jsonl" > "$W/previous-round.md"
-          # Wszystkie polecenia /change właściciela i kont zaufanych dostaje każdy recenzent: to decyzje ważniejsze
-          # od zakresu specu. Lekcja z pilota: recenzent specu zgłosił jako „spoza specu” zmianę, o którą prosił właściciel.
-          jq -rs --arg trusted ",$OWNER,$EXTRA," '[.[] | select(.login as $login | ($trusted | contains("," + $login + ","))
-              and (.body | split("\n")[0] | test("^\\s*/change([\\s:,.!]|$)"; "i")))] | sort_by(.created_at)
-              | map("### " + (.created_at | sub("T"; " ") | sub(":[0-9]{2}Z$"; " UTC")) + "\n\n" + .body) | join("\n\n")' \
-            "$RUNNER_TEMP/comments.jsonl" > "$W/owner.md"
           gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json body \
             | node "$F/scripts/workflow/cli.ts" find-implementation --pr "$PR" > "$W/implementation.json"
           ISSUE=$(jq -r .issue "$W/implementation.json")
           gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$W/spec.md"
+          # Polecenia właściciela i kont zaufanych dostaje każdy recenzent: /change z PR i /plan z issue, od najstarszego.
+          # To decyzje ważniejsze od zakresu specu. Lekcja z pilota: recenzent specu zgłosił jako „spoza specu” zmianę,
+          # o którą prosił właściciel.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
+            --jq '.[] | {login: .user.login, body: (.body // ""), created_at}' > "$RUNNER_TEMP/issue-comments.jsonl"
+          bash "$F/scripts/workflow/owner-notes.sh" ",$OWNER,$EXTRA," \
+            "$RUNNER_TEMP/comments.jsonl=change" "$RUNNER_TEMP/issue-comments.jsonl=plan" > "$W/owner.md"
           echo "matrix=$(jq -c .run "$W/panel.json")" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
