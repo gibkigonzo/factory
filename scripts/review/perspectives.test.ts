@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { changed, configWith } from '../risk/fixtures.ts';
-import { isTriggered, loadCatalog, modelFor, panelFor, parsePerspective, resolvePerspectives } from './perspectives.ts';
+import { effortFor, isTriggered, loadCatalog, modelFor, panelFor, parsePerspective, resolvePerspectives } from './perspectives.ts';
 import type { PerspectiveDef } from './perspectives.ts';
 
 const catalog = loadCatalog();
@@ -122,5 +122,12 @@ describe('kiedy perspektywa ocenia zmianę', () => {
     assert.equal(modelFor(custom, 'ux-visual'), 'haiku');
     assert.equal(modelFor(custom, 'security'), 'opus');
     assert.equal(modelFor(custom, 'tests'), 'sonnet');
+  });
+
+  it('wysiłek recenzenta: własny wpis, potem domyślny; bez wpisu pusty (domyślny modelu)', () => {
+    const custom = configWith('effort:\n  reviewers:\n    default: medium\n    security: high\n');
+    assert.equal(effortFor(custom, 'security'), 'high');
+    assert.equal(effortFor(custom, 'tests'), 'medium');
+    assert.equal(effortFor(configWith(''), 'tests'), '');
   });
 });

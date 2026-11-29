@@ -27,6 +27,7 @@ dependencies:
   #     add: cargo add --manifest-path src-tauri/Cargo.toml
   #     add_dev: cargo add --manifest-path src-tauri/Cargo.toml --dev
   #     features: --features    # flaga funkcji pakietu; planer podaje je w polu features
+  #     target: --target        # flaga platformy pakietu, np. tylko dla Androida; planer podaje ją w polu target
 
 zones:                             # dopisuje ścieżki do stref z base i presetów
   data: ["migrations/**", "src/db/schema/**"]
@@ -54,6 +55,16 @@ zone_tests:
 #   implementer: opus
 #   reviewers:
 #     accessibility-web: haiku
+
+# Wysiłek rozumowania na etapach (low, medium, high, xhigh, max); bez wpisu model działa na swoim domyślnym.
+# effort:
+#   planner: high
+#   reviewers:
+#     default: medium
+#     security: high
+# Eksperyment: doradca, czyli mocniejszy model, którego planer albo implementer pyta w kluczowych chwilach.
+# advisor:
+#   implementer: opus
 
 # Ścieżki wyłączone z wykrywania powtórzeń, zawsze z powodem (progi są w base):
 # quality:

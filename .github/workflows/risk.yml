@@ -68,6 +68,7 @@ jobs:
           node "$F/scripts/workflow/cli.ts" prompt assess --work "$W" > "$W/prompt.md"
           {
             echo "model=$(node "$F/scripts/workflow/cli.ts" model risk_assessor --config "$W/config.json")"
+            echo "effort=$(node "$F/scripts/workflow/cli.ts" effort risk_assessor --config "$W/config.json")"
             echo "schema=$(node "$F/scripts/workflow/cli.ts" schema behavior)"
             echo "tools=$(node "$F/scripts/workflow/cli.ts" tools read)"
             echo "denied=$(node "$F/scripts/workflow/cli.ts" denied-tools)"
@@ -103,6 +104,7 @@ jobs:
           prompt: ${{ steps.data.outputs.prompt }}
           claude_args: >-
             --model ${{ steps.data.outputs.model }}
+            ${{ steps.data.outputs.effort != '' && format('--effort {0}', steps.data.outputs.effort) || '' }}
             --allowedTools ${{ steps.data.outputs.tools }}
             --disallowedTools ${{ steps.data.outputs.denied }}
             --json-schema '${{ steps.data.outputs.schema }}'
@@ -140,6 +142,7 @@ jobs:
           prompt: ${{ steps.data.outputs.prompt }}
           claude_args: >-
             --model ${{ steps.data.outputs.model }}
+            ${{ steps.data.outputs.effort != '' && format('--effort {0}', steps.data.outputs.effort) || '' }}
             --allowedTools ${{ steps.data.outputs.tools }}
             --disallowedTools ${{ steps.data.outputs.denied }}
             --json-schema '${{ steps.data.outputs.schema }}'

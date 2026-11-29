@@ -424,6 +424,7 @@ jobs:
           prompt: ${{ steps.data.outputs.prompt }}
           claude_args: >-
             --model ${{ matrix.member.model }}
+            ${{ matrix.member.effort != '' && format('--effort {0}', matrix.member.effort) || '' }}
             --allowedTools ${{ steps.data.outputs.tools }}
             --disallowedTools ${{ steps.data.outputs.denied }}
             --json-schema '${{ steps.data.outputs.schema }}'
@@ -461,6 +462,7 @@ jobs:
           prompt: ${{ steps.data.outputs.prompt }}
           claude_args: >-
             --model ${{ matrix.member.model }}
+            ${{ matrix.member.effort != '' && format('--effort {0}', matrix.member.effort) || '' }}
             --allowedTools ${{ steps.data.outputs.tools }}
             --disallowedTools ${{ steps.data.outputs.denied }}
             --json-schema '${{ steps.data.outputs.schema }}'

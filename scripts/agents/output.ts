@@ -26,6 +26,11 @@ export const DEPENDENCY_NAME = /^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$
 export const DEPENDENCY_VERSION = /^\d+(\.\d+){0,2}$/;
 /** Menedżer pakietów spoza domyślnego, np. cargo; nazwa z dependencies.ecosystems w factory.yml. */
 export const DEPENDENCY_ECOSYSTEM = /^[a-z][a-z0-9_-]*$/;
+/**
+ * Platforma zależności (np. skrzynia tylko dla Androida): `cfg(target_os = "…")` albo triple celu. Workflow ujmuje ją
+ * w apostrofy, więc wzorzec nie dopuszcza apostrofu ani innych znaków poza tymi z dwóch form.
+ */
+export const DEPENDENCY_TARGET = /^(cfg\(target_os = "[a-z]+"\)|[a-z0-9_]+(-[a-z0-9_]+){1,3})$/;
 /** Funkcja pakietu (np. feature skrzyni Rusta): bez znaków powłoki. */
 export const DEPENDENCY_FEATURE = /^[A-Za-z0-9_][A-Za-z0-9_-]*(\/[A-Za-z0-9_][A-Za-z0-9_-]*)?$/;
 
@@ -40,6 +45,7 @@ const DEPENDENCY: Spec = {
       kind: 'list',
       item: { kind: 'string', pattern: DEPENDENCY_FEATURE, hint: 'nazwa funkcji pakietu, np. derive albo serde/std' },
     },
+    target: { kind: 'string', pattern: DEPENDENCY_TARGET, hint: 'platforma, np. cfg(target_os = "android") albo aarch64-linux-android' },
   },
   required: ['name', 'version'],
 };

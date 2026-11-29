@@ -5,7 +5,7 @@
 // np. npm dla frontu i cargo dla Rusta.
 
 import type { EcosystemCommands, FactoryConfig } from '../config/spec.ts';
-import { DEPENDENCY_ECOSYSTEM, DEPENDENCY_FEATURE, DEPENDENCY_NAME, DEPENDENCY_VERSION } from '../agents/output.ts';
+import { DEPENDENCY_ECOSYSTEM, DEPENDENCY_FEATURE, DEPENDENCY_NAME, DEPENDENCY_TARGET, DEPENDENCY_VERSION } from '../agents/output.ts';
 
 export interface Dependency {
   name: string;
@@ -15,6 +15,8 @@ export interface Dependency {
   ecosystem?: string;
   /** Funkcje pakietu, np. feature skrzyni Rusta; wymagają flagi `features` menedżera. */
   features?: string[];
+  /** Platforma, np. `cfg(target_os = "android")`; wymaga flagi `target` menedżera (np. cargo add --target). */
+  target?: string;
 }
 
 export type Install = { ok: true; commands: string[] } | { ok: false; reason: string };
@@ -28,7 +30,8 @@ export function installCommands(dependencies: readonly Dependency[], config: Pic
       DEPENDENCY_NAME.test(d.name) &&
       DEPENDENCY_VERSION.test(d.version) &&
       (d.ecosystem === undefined || DEPENDENCY_ECOSYSTEM.test(d.ecosystem)) &&
-      features.every((f) => DEPENDENCY_FEATURE.test(f));
+      features.every((f) => DEPENDENCY_FEATURE.test(f)) &&
+      (d.target === undefined || DEPENDENCY_TARGET.test(d.target));
     if (!valid) return { ok: false, reason: `nieprawidłowa zależność w planie: ${JSON.stringify(d)}` };
 
     const prefix = d.ecosystem ? `dependencies.ecosystems.${d.ecosystem}` : 'dependencies';
@@ -41,8 +44,13 @@ export function installCommands(dependencies: readonly Dependency[], config: Pic
     if (features.length > 0 && !manager.features) {
       return { ok: false, reason: `plan podaje funkcje pakietu ${d.name}, a factory.yml nie ma flagi ${prefix}.features` };
     }
-    const suffix = features.length > 0 ? ` ${manager.features} ${features.join(',')}` : '';
-    commands.push(`${base} ${d.name}@${d.version}${suffix}`);
+    if (d.target !== undefined && !manager.target) {
+      return { ok: false, reason: `plan podaje platformę pakietu ${d.name}, a factory.yml nie ma flagi ${prefix}.target` };
+    }
+    const featureFlag = features.length > 0 ? ` ${manager.features} ${features.join(',')}` : '';
+    // Platforma w apostrofach: cfg(...) ma spację, nawias i cudzysłów; wzorzec wyklucza apostrof.
+    const targetFlag = d.target !== undefined ? ` ${manager.target} '${d.target}'` : '';
+    commands.push(`${base} ${d.name}@${d.version}${featureFlag}${targetFlag}`);
   }
   return { ok: true, commands };
 }

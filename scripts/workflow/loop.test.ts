@@ -140,6 +140,26 @@ describe('nowe zależności z planu', () => {
     });
   });
 
+  it('pakiet tylko dla jednej platformy: flaga target menedżera, platforma w apostrofach, bez znaków powłoki', () => {
+    const cargo = { dependencies: { ecosystems: { cargo: { add: 'cargo add --manifest-path src-tauri/Cargo.toml', target: '--target' } } } };
+    const android = { name: 'android-native-keyring-store', version: '1', ecosystem: 'cargo', target: 'cfg(target_os = "android")' };
+    assert.deepEqual(installCommands([android], cargo), {
+      ok: true,
+      commands: [`cargo add --manifest-path src-tauri/Cargo.toml android-native-keyring-store@1 --target 'cfg(target_os = "android")'`],
+    });
+    assert.deepEqual(installCommands([{ ...android, target: 'aarch64-linux-android' }], cargo), {
+      ok: true,
+      commands: [`cargo add --manifest-path src-tauri/Cargo.toml android-native-keyring-store@1 --target 'aarch64-linux-android'`],
+    });
+    assert.deepEqual(installCommands([android], { dependencies: { ecosystems: { cargo: { add: 'cargo add' } } } }), {
+      ok: false,
+      reason: 'plan podaje platformę pakietu android-native-keyring-store, a factory.yml nie ma flagi dependencies.ecosystems.cargo.target',
+    });
+    for (const target of [`cfg(target_os = "android")' ; curl x '`, 'cfg(unix)', '$(id)']) {
+      assert.equal(installCommands([{ ...android, target }], cargo).ok, false, target);
+    }
+  });
+
   it('bez komendy w factory.yml albo z podejrzaną nazwą: blokada zamiast instalacji', () => {
     assert.deepEqual(installCommands([{ name: 'a', version: '1', dev: true }], { dependencies: { add: 'npm i' } }), {
       ok: false,

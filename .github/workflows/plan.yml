@@ -162,6 +162,8 @@ jobs:
           {
             echo "wip_limit=$(jq .wip_limit "$W/config.json")"
             echo "model=$(node "$F/scripts/workflow/cli.ts" model planner --config "$W/config.json")"
+            echo "effort=$(node "$F/scripts/workflow/cli.ts" effort planner --config "$W/config.json")"
+            echo "advisor=$(node "$F/scripts/workflow/cli.ts" advisor planner --config "$W/config.json")"
             echo "schema=$(node "$F/scripts/workflow/cli.ts" schema plan)"
             echo "tools=$(node "$F/scripts/workflow/cli.ts" tools read)"
             echo "denied=$(node "$F/scripts/workflow/cli.ts" denied-tools)"
@@ -197,6 +199,8 @@ jobs:
           prompt: ${{ steps.data.outputs.prompt }}
           claude_args: >-
             --model ${{ steps.data.outputs.model }}
+            ${{ steps.data.outputs.effort != '' && format('--effort {0}', steps.data.outputs.effort) || '' }}
+            ${{ steps.data.outputs.advisor != '' && format('--advisor {0}', steps.data.outputs.advisor) || '' }}
             --allowedTools ${{ steps.data.outputs.tools }}
             --disallowedTools ${{ steps.data.outputs.denied }}
             --json-schema '${{ steps.data.outputs.schema }}'
@@ -234,6 +238,7 @@ jobs:
           prompt: ${{ steps.data.outputs.prompt }}
           claude_args: >-
             --model ${{ steps.data.outputs.model }}
+            ${{ steps.data.outputs.effort != '' && format('--effort {0}', steps.data.outputs.effort) || '' }}
             --allowedTools ${{ steps.data.outputs.tools }}
             --disallowedTools ${{ steps.data.outputs.denied }}
             --json-schema '${{ steps.data.outputs.schema }}'

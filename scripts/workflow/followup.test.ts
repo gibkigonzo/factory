@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { Assessment, Review } from '../risk/types.ts';
-import { followUpBlock, followUpNote, followUpSection, noteMarker, parseFollowUps, remainingFindings } from './followup.ts';
+import { followUpBlock, followUpNote, followUpSection, MINOR_MARKER, noteMarker, parseFollowUps, remainingFindings } from './followup.ts';
+import type { FollowUpPlan } from './followup.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 
 const CLI = new URL('./cli.ts', import.meta.url).pathname;
@@ -30,7 +31,7 @@ describe('uwagi recenzentów, które zostały w PR', () => {
     const assessment: Assessment = { level: 'Low', split: false, rules: [], gates: { status: 'pass', findings: [] } };
     const report = renderReport(assessment, undefined, reviews);
     assert.match(report, /\*\*Uwagi recenzentów, które zostały \(2\):\*\*\n- medium · security: uprawnienia z manifestu źródłowego\n- low · tests: brak testu dla pustej listy \(`src\/a\.ts:3`\)/);
-    assert.match(report, /notatkę z etykietami `idea` i `follow-up`/);
+    assert.match(report, /osobną notatkę `idea` \+ `follow-up`, a drobiazgi dopisze do zbiorczej notatki „Drobne uwagi recenzentów”/);
     assert.deepEqual(parseFollowUps(report).map((f) => f.issue), ['uprawnienia z manifestu źródłowego', 'brak testu dla pustej listy']);
     assert.equal(renderReport(assessment), renderReport(assessment, undefined, [review('spec', [])]));
   });
@@ -65,14 +66,20 @@ describe('uwagi recenzentów, które zostały w PR', () => {
 });
 
 describe('cli follow-up', () => {
-  const run = (comments: unknown[], existing: unknown[] = []) => {
+  const run = (comments: unknown[], existing: unknown[] = [], collective: unknown[] = []) => {
     const dir = mkdtempSync(join(tmpdir(), 'follow-up-'));
     try {
       writeFileSync(join(dir, 'comments.json'), JSON.stringify(comments));
       writeFileSync(join(dir, 'existing.json'), JSON.stringify(existing));
-      const out = spawnSync(process.execPath, [CLI, 'follow-up', '--pr', '17', '--title', 'Android', '--file', join(dir, 'comments.json'), '--raw', join(dir, 'existing.json')], { encoding: 'utf8' });
+      writeFileSync(join(dir, 'collective.json'), JSON.stringify(collective));
+      const out = spawnSync(
+        process.execPath,
+        [CLI, 'follow-up', '--pr', '17', '--title', 'Android', '--file', join(dir, 'comments.json'), '--raw', join(dir, 'existing.json'), '--previous', join(dir, 'collective.json')],
+        { encoding: 'utf8' },
+      );
       assert.equal(out.status, 0, out.stderr);
-      return out.stdout.trim();
+      const text = out.stdout.trim();
+      return text ? (JSON.parse(text) as FollowUpPlan) : undefined;
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -81,21 +88,35 @@ describe('cli follow-up', () => {
   const bot = { login: 'github-actions[bot]' };
 
   it('bierze uwagi z ostatniego raportu od konta taśmy', () => {
-    const out = run([
-      { user: bot, body: report([{ severity: 'low', issue: 'stara uwaga' }]) },
-      { user: bot, body: report([{ severity: 'low', issue: 'nowa uwaga' }]) },
-      { user: { login: 'ktos' }, body: report([{ severity: 'low', issue: 'podrobiona' }]) },
+    const plan = run([
+      { user: bot, body: report([{ severity: 'medium', issue: 'stara uwaga' }]) },
+      { user: bot, body: report([{ severity: 'medium', issue: 'nowa uwaga' }]) },
+      { user: { login: 'ktos' }, body: report([{ severity: 'medium', issue: 'podrobiona' }]) },
     ]);
-    const note = JSON.parse(out) as { title: string; body: string };
-    assert.equal(note.title, 'Uwagi recenzentów po PR #17: Android');
-    assert.match(note.body, /nowa uwaga/);
-    assert.doesNotMatch(note.body, /stara uwaga|podrobiona/);
+    assert.equal(plan?.note?.title, 'Uwagi recenzentów po PR #17: Android');
+    assert.match(plan!.note!.body, /nowa uwaga/);
+    assert.doesNotMatch(plan!.note!.body, /stara uwaga|podrobiona/);
+    assert.equal(plan?.minor, undefined);
   });
 
-  it('nic, gdy uwag nie ma albo notatka dla tego PR już jest', () => {
-    assert.equal(run([{ user: bot, body: `${REPORT_MARKER}\nbez uwag` }]), '');
-    assert.equal(run([{ user: { login: 'ktos' }, body: report([{ severity: 'low', issue: 'a' }]) }]), '');
-    assert.equal(run([{ user: bot, body: report([{ severity: 'low', issue: 'a' }]) }], [{ body: `${noteMarker(17)}\n…` }]), '');
-    assert.notEqual(run([{ user: bot, body: report([{ severity: 'low', issue: 'a' }]) }], [{ body: noteMarker(170) }]), '');
+  it('medium i wyżej do osobnej notatki, drobiazgi komentarzem do zbiorczej notatki', () => {
+    const plan = run([{ user: bot, body: report([{ severity: 'low', issue: 'brak testu pustej listy', file: 'src/a.ts' }, { severity: 'medium', issue: 'luka w uprawnieniach' }]) }]);
+    assert.match(plan!.note!.body, /luka w uprawnieniach/);
+    assert.doesNotMatch(plan!.note!.body, /brak testu pustej listy/);
+    assert.ok(plan!.minor!.comment.startsWith(noteMarker(17)));
+    assert.match(plan!.minor!.comment, /### PR #17: Android\n\n- \*\*tests:\*\* brak testu pustej listy \(`src\/a\.ts`\)/);
+    assert.equal(plan!.minor!.title, 'Drobne uwagi recenzentów');
+    assert.ok(plan!.minor!.body.startsWith(MINOR_MARKER));
+    assert.match(plan!.minor!.body, /Sesja backlogu domyślnie pomija tę notatkę/);
+  });
+
+  it('nic, gdy uwag nie ma albo zapis dla tego PR już jest', () => {
+    const low = report([{ severity: 'low', issue: 'a' }]);
+    const medium = report([{ severity: 'medium', issue: 'b' }]);
+    assert.equal(run([{ user: bot, body: `${REPORT_MARKER}\nbez uwag` }]), undefined);
+    assert.equal(run([{ user: { login: 'ktos' }, body: low }]), undefined);
+    assert.equal(run([{ user: bot, body: medium }], [{ body: `${noteMarker(17)}\n…` }]), undefined, 'osobna notatka już jest');
+    assert.equal(run([{ user: bot, body: low }], [], [{ body: `${noteMarker(17)}\n### PR #17` }]), undefined, 'drobiazgi już dopisane');
+    assert.ok(run([{ user: bot, body: low }], [], [{ body: noteMarker(170) }])?.minor, 'inny PR nie blokuje');
   });
 });

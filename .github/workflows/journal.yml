@@ -65,13 +65,32 @@ jobs:
           gh label create idea --force --description 'Notatka: pomysł bez specu' >/dev/null
           gh label create follow-up --force --description "Uwagi recenzentów, które zostały w scalonym PR" >/dev/null
           gh api --paginate "repos/$GH_REPO/issues/$PR/comments" --jq '.[] | {user: {login: .user.login}, body}' | jq -s . > "$RUNNER_TEMP/comments.json"
-          gh issue list --label follow-up --state all --limit 200 --json body > "$RUNNER_TEMP/existing.json"
-          NOTE=$(node factory/scripts/workflow/cli.ts follow-up --pr "$PR" --title "$TITLE" \
-            --file "$RUNNER_TEMP/comments.json" --raw "$RUNNER_TEMP/existing.json")
-          if [ -z "$NOTE" ]; then echo "Brak uwag recenzentów do notatki."; exit 0; fi
-          jq -r .body <<<"$NOTE" > "$RUNNER_TEMP/note.md"
-          URL=$(gh issue create --title "$(jq -r .title <<<"$NOTE")" --body-file "$RUNNER_TEMP/note.md" --label idea --label follow-up)
-          echo "::notice::Notatka z uwagami recenzentów: $URL"
+          gh issue list --label follow-up --state all --limit 200 --json number,body,state > "$RUNNER_TEMP/existing.json"
+          # Drobiazgi (low) idą do jednej otwartej zbiorczej notatki projektu, a uwagi medium i wyżej do osobnej notatki PR.
+          COLLECTIVE=$(jq -r '[.[] | select(.state == "OPEN" and (.body | contains("<!-- factory:follow-up-minor -->")))][0].number // empty' "$RUNNER_TEMP/existing.json")
+          if [ -n "$COLLECTIVE" ]; then
+            gh api --paginate "repos/$GH_REPO/issues/$COLLECTIVE/comments" --jq '[.[] | {body}]' | jq -s 'add // []' > "$RUNNER_TEMP/collective.json"
+          else
+            echo '[]' > "$RUNNER_TEMP/collective.json"
+          fi
+          OUT=$(node factory/scripts/workflow/cli.ts follow-up --pr "$PR" --title "$TITLE" \
+            --file "$RUNNER_TEMP/comments.json" --raw "$RUNNER_TEMP/existing.json" --previous "$RUNNER_TEMP/collective.json")
+          if [ -z "$OUT" ]; then echo "Brak nowych uwag recenzentów do zapisania."; exit 0; fi
+          if jq -e '.note' <<<"$OUT" >/dev/null; then
+            jq -r .note.body <<<"$OUT" > "$RUNNER_TEMP/note.md"
+            URL=$(gh issue create --title "$(jq -r .note.title <<<"$OUT")" --body-file "$RUNNER_TEMP/note.md" --label idea --label follow-up)
+            echo "::notice::Notatka z uwagami recenzentów: $URL"
+          fi
+          if jq -e '.minor' <<<"$OUT" >/dev/null; then
+            if [ -z "$COLLECTIVE" ]; then
+              jq -r .minor.body <<<"$OUT" > "$RUNNER_TEMP/minor-note.md"
+              URL=$(gh issue create --title "$(jq -r .minor.title <<<"$OUT")" --body-file "$RUNNER_TEMP/minor-note.md" --label idea --label follow-up)
+              COLLECTIVE=${URL##*/}
+            fi
+            jq -r .minor.comment <<<"$OUT" > "$RUNNER_TEMP/minor.md"
+            gh issue comment "$COLLECTIVE" --body-file "$RUNNER_TEMP/minor.md" >/dev/null
+            echo "::notice::Drobne uwagi recenzentów dopisane do #$COLLECTIVE"
+          fi
 
   collect:
     runs-on: ubuntu-latest
