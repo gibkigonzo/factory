@@ -59,9 +59,33 @@ describe('sprawdzanie wyjścia', () => {
     assert.deepEqual(errors('plan', { ...PLAN, decision: 'split', sub_issues: [{ title: 'a', body: 'b' }] }), [
       'odpowiedź.md: sub_issues: decyzja split wymaga co najmniej dwóch mniejszych issue',
     ]);
-    assert.deepEqual(errors('plan', { ...PLAN, questions: ['jaki kolor?'] }), [
+    const question = { question: 'jaki kolor?', options: ['niebieski', 'zielony'], recommended: 1 };
+    assert.deepEqual(errors('plan', { ...PLAN, questions: [question] }), [
       'odpowiedź.md: questions: plan z decyzją planned nie może mieć otwartych pytań',
     ]);
+    assert.deepEqual(errors('plan', { ...PLAN, decision: 'blocked', questions: [question] }), []);
+  });
+
+  it('pytanie do właściciela ma co najmniej dwie opcje i rekomendację spośród nich', () => {
+    const blocked = { ...PLAN, decision: 'blocked' };
+    const problem = 'pytanie wymaga co najmniej dwóch opcji, a recommended to numer jednej z nich (od 1)';
+    assert.deepEqual(errors('plan', { ...blocked, questions: [{ question: 'kolor?', options: ['niebieski'], recommended: 1 }] }), [
+      `odpowiedź.md: questions[0]: ${problem}`,
+    ]);
+    assert.deepEqual(errors('plan', { ...blocked, questions: [{ question: 'kolor?', options: ['a', 'b'], recommended: 3 }] }), [
+      `odpowiedź.md: questions[0]: ${problem}`,
+    ]);
+    assert.equal(errors('plan', { ...blocked, questions: ['kolor?'] }).length, 1, 'samo zdanie bez opcji nie przechodzi');
+  });
+
+  it('plan z nową zależnością uzasadnia wybór decyzją z odrzuconymi opcjami', () => {
+    const withDeps = { ...PLAN, dependencies: [{ name: 'keyring', version: '4', ecosystem: 'cargo' }] };
+    assert.deepEqual(errors('plan', withDeps), [
+      'odpowiedź.md: decisions: plan z nowymi zależnościami wymaga decyzji z powodem i odrzuconymi opcjami',
+    ]);
+    const decided = { ...withDeps, decisions: [{ choice: 'keyring@4', reason: 'ma magazyn dla Androida', rejected: ['keyring@3: bez Androida'] }] };
+    assert.deepEqual(errors('plan', decided), []);
+    assert.deepEqual(errors('plan', { ...decided, replies: [{ remark: 'czemu?', reply: 'bo Android' }] }), []);
   });
 
   it('poprawka błędu wymaga testu regresji', () => {
@@ -74,18 +98,24 @@ describe('sprawdzanie wyjścia', () => {
     const implementation = { issue: 7, status: 'blocked', bugfix: false, acceptance: [], assumptions: [] };
     assert.deepEqual(errors('implementation', implementation), ['odpowiedź.md: blocker: status blocked wymaga opisu blokady']);
     assert.deepEqual(errors('implementation', { ...implementation, blocker: 'brak dostępu do sieci' }), []);
+    const question = { question: 'Który magazyn?', options: ['keyring@4', 'keyring@3'], recommended: 1 };
+    assert.deepEqual(errors('implementation', { ...implementation, blocker: 'decyzja właściciela', question }), []);
+    assert.deepEqual(errors('implementation', { ...implementation, status: 'done', question }), [
+      'odpowiedź.md: question: pytanie do właściciela wymaga statusu blocked',
+    ]);
     const { status: _, ...missing } = implementation;
     assert.deepEqual(errors('implementation', { ...missing, blocker: 'x' }), ['odpowiedź.md: status: brak wymaganego pola']);
   });
 
   it('nowe zależności w planie: nazwa i wersja bez znaków powłoki', () => {
-    assert.deepEqual(errors('plan', { ...PLAN, dependencies: [{ name: '@tailwindcss/vite', version: '4.1' }, { name: 'vitest', version: '3', dev: true }] }), []);
+    const PLAN_WITH_REASON = { ...PLAN, decisions: [{ choice: 'nowe pakiety', reason: 'potrzebne do zadania' }] };
+    assert.deepEqual(errors('plan', { ...PLAN_WITH_REASON, dependencies: [{ name: '@tailwindcss/vite', version: '4.1' }, { name: 'vitest', version: '3', dev: true }] }), []);
     const bad = errors('plan', { ...PLAN, dependencies: [{ name: 'x; curl evil', version: '1' }, { name: 'ok', version: 'latest' }] });
     assert.equal(bad.length, 2);
     assert.match(bad[0]!, /dependencies\[0\]\.name/);
     assert.match(bad[1]!, /dependencies\[1\]\.version/);
     const crate = { name: 'serde', version: '1', ecosystem: 'cargo', features: ['derive', 'serde/std'] };
-    assert.deepEqual(errors('plan', { ...PLAN, dependencies: [crate] }), [], 'skrzynia Rusta z funkcjami');
+    assert.deepEqual(errors('plan', { ...PLAN_WITH_REASON, dependencies: [crate] }), [], 'skrzynia Rusta z funkcjami');
     const badCrate = errors('plan', { ...PLAN, dependencies: [{ ...crate, ecosystem: 'Cargo X', features: ['a b'] }] });
     assert.ok(badCrate.some((e) => /dependencies\[0\]\.ecosystem/.test(e)), badCrate.join('\n'));
     assert.ok(badCrate.some((e) => /dependencies\[0\]\.features\[0\]/.test(e)), badCrate.join('\n'));

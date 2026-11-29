@@ -91,6 +91,13 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 - Pytania w rundach: najwyżej 5 w wiadomości, kolejna runda tylko o to, co otworzyły odpowiedzi. Po 3 rundach z otwartymi decyzjami spec-writer proponuje podział.
 - Taśma planuje tylko issue ze specem (sekcje w `SPEC_SECTIONS`). `/split` na notatce działa, a na zadaniu w toku odpowiada „za późno”. Issue zakłada konto właściciela, więc strażnik taśmy je przepuszcza.
 
+### Dyskusja o specu i planie (29 listopada 2026)
+
+- Dyskusja w Claude Code, decyzja w GitHubie: agenci taśmy widzą tylko GitHub, więc ustalenie z rozmowy trafia do specu (za zgodą właściciela) albo do komentarza `/plan`.
+- Plan uzasadnia decyzje (`decisions`: wybór, powód, odrzucone opcje), a plan z nowymi pakietami bez decyzji nie przechodzi sprawdzenia. Lekcja z aplikacji: planer wybrał starszą wersję skrzyni bez magazynu dla Androida, a plan nie mówił dlaczego.
+- Decyzja właściciela to pytanie w issue z opcjami i rekomendacją (`blocked` + `question`), a nie sama blokada; inne zadania idą dalej. Wzór: fabryka agentów, w której agent nie pyta na czacie, tylko w zgłoszeniu.
+- `/plan <uwaga>` działa, gdy plan czeka. Planer czyta wszystkie `/plan` z issue i odpowiada na każdą w `replies`, a recenzenci i oceniacz dostają je razem z `/change`. Plan, który od razu trafia do implementera, poprawia `/change` w PR.
+
 ### Koszt (7 listopada 2026)
 
 - Każdy etap z Claude zapisuje zużycie; dziennik pokazuje koszt na PR, etap i recenzenta, także zablokowanych zadań i rund bez werdyktu.

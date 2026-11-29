@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isOutputKind, OUTPUTS, parseOutput } from '../agents/output.ts';
+import type { Question } from '../agents/output.ts';
 import type { FactoryConfig } from '../config/spec.ts';
 import type { Assessment, Evidence, Review } from '../risk/types.ts';
 import { collectIssueTasks, collectLineProblems, collectRecords, factoryIssues, stopState } from '../shadow/collect.ts';
@@ -18,7 +19,7 @@ import type { CiResult, Implementation } from './evidence.ts';
 import { toJsonSchema } from './jsonschema.ts';
 import { branchName, DENIED_FOR_READERS, implementerTools, pathProblems, READ_ONLY_TOOLS } from './patch.ts';
 import { architecturePrompt, assessPrompt, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
-import { carryAcceptance, latestMarked, lineProblemBlock, parseLineProblems, planComment, PLAN_MARKER, prBody, previousImplementation, PR_MARKER } from './render.ts';
+import { carryAcceptance, latestMarked, lineProblemBlock, parseLineProblems, planComment, PLAN_MARKER, prBody, previousImplementation, PR_MARKER, questionLines } from './render.ts';
 import { claudeRuns } from './budget.ts';
 import type { Run } from './budget.ts';
 import { installCommands } from './dependencies.ts';
@@ -257,6 +258,12 @@ function run(command: string | undefined, rest: string[]): string {
         [...parseUsageBlocks(before), ...usageFile(v.usage)],
         parseLineProblems(before),
       );
+    }
+    case 'question-block': {
+      // Pytanie implementera do właściciela z opcjami i rekomendacją; pusty, gdy implementer nie pytał.
+      // W rundzie otwartego PR odpowiedź idzie przez /change w PR, a przed PR przez /plan w issue.
+      const output = json(required(v.implementation, '--implementation')) as { question?: Question };
+      return output.question ? questionLines([output.question], v.pr ? '/change' : '/plan').join('\n') : '';
     }
     case 'line-problem': {
       // Problem taśmy z wyjścia agenta jako tekst do komentarza z blokadą; pusty, gdy agent nic nie zgłosił.

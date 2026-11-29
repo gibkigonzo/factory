@@ -2,7 +2,9 @@
 // Oba kończą się blokiem JSON, z którego korzystają kolejne etapy.
 
 import { extractJson } from '../agents/output.ts';
+import type { Question } from '../agents/output.ts';
 import type { Implementation } from './evidence.ts';
+import { inert } from './loop.ts';
 import { normalizeCriterion } from './spec.ts';
 import { usageBlock } from './usage.ts';
 import type { Usage } from './usage.ts';
@@ -56,9 +58,52 @@ interface Plan {
   details?: string;
   expected_level: string;
   size: { lines: number; files: number };
-  questions?: string[];
+  decisions?: { choice: string; reason: string; rejected?: string[] }[];
+  replies?: { remark: string; reply: string }[];
+  questions?: Question[];
   sub_issues?: { title: string }[];
 }
+
+const LETTERS = 'ABCDEFGHIJ';
+const oneLine = (text: string) => inert(text.replace(/\s+/g, ' ').trim());
+
+/**
+ * Pytania do właściciela z opcjami i rekomendacją, jak w zgłoszeniu u człowieka: właściciel odpowiada jednym
+ * komentarzem (`command`, np. `/plan 1B`), a reszta taśmy w tym czasie pracuje dalej.
+ */
+export function questionLines(questions: readonly Question[], command: string): string[] {
+  if (questions.length === 0) return [];
+  const many = questions.length > 1;
+  const lines = [many ? '**Pytania do Ciebie:**' : `**Pytanie do Ciebie:** ${oneLine(questions[0]!.question)}`];
+  questions.forEach((q, i) => {
+    if (many) lines.push('', `**${i + 1}. ${oneLine(q.question)}**`);
+    else lines.push('');
+    q.options.forEach((option, j) => {
+      lines.push(`- **${LETTERS[j] ?? j + 1}.** ${oneLine(option)}${j + 1 === q.recommended ? ' _(rekomendacja)_' : ''}`);
+    });
+  });
+  const example = questions.map((q, i) => `${many ? i + 1 : ''}${LETTERS[q.recommended - 1] ?? q.recommended}`).join(', ');
+  lines.push('', `Odpowiedz komentarzem \`${command} <odpowiedź>\`, np. \`${command} ${example}\`, albo własnymi słowami.`);
+  return lines;
+}
+
+function decisionLines(plan: Plan): string[] {
+  if (!plan.decisions?.length) return [];
+  return [
+    '**Decyzje i alternatywy:**',
+    ...plan.decisions.map((d) => {
+      const rejected = d.rejected?.length ? ` Odrzucone: ${d.rejected.map(oneLine).join('; ')}.` : '';
+      return `- **${oneLine(d.choice)}**: ${oneLine(d.reason)}${rejected}`;
+    }),
+  ];
+}
+
+function replyLines(plan: Plan): string[] {
+  if (!plan.replies?.length) return [];
+  return ['**Odpowiedzi na Twoje uwagi:**', ...plan.replies.map((r) => `- _„${oneLine(r.remark)}”_ → ${oneLine(r.reply)}`)];
+}
+
+const STEER = 'Chcesz zapytać o decyzję albo zmienić kierunek? Napisz w tym issue `/plan <pytanie albo uwaga>`, a planer odpowie nowym planem.';
 
 function jsonBlock(value: unknown): string {
   return ['<details><summary>JSON</summary>', '', '```json', JSON.stringify(value, null, 2), '```', '', '</details>'].join('\n');
@@ -80,10 +125,16 @@ export function planComment(
   const decision = plan.decision === 'planned' && waiting ? WAITING[waiting] : (DECISIONS[plan.decision] ?? plan.decision);
   const lines = [PLAN_MARKER, `## Plan fabryki: ${decision}`, '', plan.summary, ''];
   lines.push(`Szacunek: ${plan.size.lines} linii, plików: ${plan.size.files}. Prognoza poziomu: ${plan.expected_level}.`);
-  if (plan.questions?.length) lines.push('', '**Pytania do Ciebie:**', ...plan.questions.map((q) => `- ${q}`));
+  const replies = replyLines(plan);
+  if (replies.length) lines.push('', ...replies);
+  const decisions = decisionLines(plan);
+  if (decisions.length) lines.push('', ...decisions);
+  if (plan.questions?.length) lines.push('', ...questionLines(plan.questions, '/plan'));
   if (plan.sub_issues?.length) lines.push('', '**Proponowany podział:**', ...plan.sub_issues.map((s) => `- ${s.title}`));
   if (plan.details) lines.push('', plan.details.trim());
   if (note) lines.push('', `_${note}_`);
+  // Okno na dyskusję o planie jest wtedy, gdy plan czeka; plan, który od razu idzie do implementera, poprawia /change w PR.
+  if (plan.decision === 'planned' && waiting) lines.push('', `_${STEER}_`);
   if (plan.line_problem?.trim()) lines.push('', lineProblemBlock({ stage: 'plan', problem: plan.line_problem, at }));
   lines.push('', jsonBlock(plan));
   if (usage.length) lines.push('', usageBlock(usage));

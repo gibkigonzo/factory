@@ -26,12 +26,17 @@ function task(lines: readonly string[]): string {
 }
 
 export function planPrompt(ctx: PromptContext): string {
+  // Uwagi z /plan w issue: pytania, odpowiedzi i polecenia właściciela do planu, ważniejsze od specu.
+  const owner = ownerFile(ctx.work);
   return [
     body('skills/planner/SKILL.md'),
     task([
       `Issue #${ctx.issue}: \`${ctx.work}/issue.md\`.`,
       `\`factory.yml\` złożony z warstw (JSON): \`${ctx.work}/config.json\`. Nie uruchamiasz skryptów; konfigurację masz w tym pliku.`,
       'Plan dla człowieka (podejście, pliki, testy, założenia) wpisz w Markdown w pole `details`.',
+      ...(owner
+        ? [`Uwagi właściciela do planu (\`/plan\`, od najstarszego): \`${owner}\`. To jego decyzje, ważniejsze od specu. Na każdą odpowiedz w \`replies\`.`]
+        : []),
     ]),
   ].join('\n\n');
 }
@@ -92,7 +97,7 @@ export function reviewPrompt(ctx: PromptContext & { agent: string; criteria?: st
   const owner = ownerFile(ctx.work);
   if (owner) {
     lines.push(
-      `Polecenia właściciela w tym PR (\`/change\`, od najstarszego): \`${owner}\`. To decyzje właściciela: zmiana, o którą prosi, nie wychodzi poza zakres, a gdy polecenie różni się od specu, ważniejsze jest polecenie. Sprawdź, czy implementer je wykonał.`,
+      `Polecenia właściciela (\`/change\` w tym PR i \`/plan\` w issue, od najstarszego): \`${owner}\`. To decyzje właściciela: zmiana, o którą prosi, nie wychodzi poza zakres, a gdy polecenie różni się od specu, ważniejsze jest polecenie. Sprawdź, czy implementer je wykonał.`,
     );
   }
   // Streszczenie porównania zrzutów dostaje każdy recenzent: to dowód dla kryterium „wygląd bez zmian”.
@@ -134,7 +139,7 @@ export function assessPrompt(ctx: PromptContext): string {
       `Diff zmiany: \`${ctx.work}/diff.patch\`. Lockfile'y i pliki generowane są zamiast w nim streszczone w \`${ctx.work}/skipped.md\` (plik jest pusty, gdy niczego nie pominięto).`,
       `Spec z issue: \`${ctx.work}/spec.md\`.`,
       `Werdykty recenzentów: \`${ctx.work}/verdicts/\`.`,
-      ...(owner ? [`Polecenia właściciela w tym PR (\`/change\`, od najstarszego): \`${owner}\`. To jego decyzje, ważniejsze od specu.`] : []),
+      ...(owner ? [`Polecenia właściciela (\`/change\` w tym PR i \`/plan\` w issue, od najstarszego): \`${owner}\`. To jego decyzje, ważniejsze od specu.`] : []),
     ]),
   ].join('\n\n');
 }

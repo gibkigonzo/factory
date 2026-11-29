@@ -44,6 +44,23 @@ const DEPENDENCY: Spec = {
   required: ['name', 'version'],
 };
 
+/** Pytanie do właściciela: opcje do wyboru i numer rekomendowanej (od 1). Odpowiedź przychodzi komendą /plan albo /change. */
+export const QUESTION_SPEC: Spec = {
+  kind: 'object',
+  fields: { question: text, options: texts, recommended: { kind: 'integer', min: 1 } },
+  required: ['question', 'options', 'recommended'],
+};
+
+/** Decyzja planu, której spec nie przesądza: wybór, powód i odrzucone opcje z powodem. */
+const DECISION: Spec = {
+  kind: 'object',
+  fields: { choice: text, reason: text, rejected: texts },
+  required: ['choice', 'reason'],
+};
+
+/** Odpowiedź planera na uwagę albo pytanie właściciela z komendy /plan. */
+const REPLY: Spec = { kind: 'object', fields: { remark: text, reply: text }, required: ['remark', 'reply'] };
+
 /** Plan planera: decyzja, szacowany rozmiar, pliki, prognoza poziomu i plan dowodów. */
 export const PLAN_SPEC: Spec = {
   kind: 'object',
@@ -58,7 +75,9 @@ export const PLAN_SPEC: Spec = {
     acceptance: { kind: 'list', item: CRITERION },
     assumptions: texts,
     dependencies: { kind: 'list', item: DEPENDENCY },
-    questions: texts,
+    decisions: { kind: 'list', item: DECISION },
+    replies: { kind: 'list', item: REPLY },
+    questions: { kind: 'list', item: QUESTION_SPEC },
     sub_issues: {
       kind: 'list',
       item: { kind: 'object', fields: { title: text, body: text }, required: ['title', 'body'] },
@@ -75,6 +94,7 @@ export const IMPLEMENTATION_SPEC: Spec = {
     issue: { kind: 'integer', min: 1 },
     status: { kind: 'enum', values: ['done', 'blocked'] },
     blocker: text,
+    question: QUESTION_SPEC,
     summary: text,
     bugfix: { kind: 'boolean' },
     regression_test: text,
@@ -109,6 +129,12 @@ export const ARCHITECTURE_SPEC: Spec = {
   required: ['summary', 'proposals'],
 };
 
+export interface Question {
+  question: string;
+  options: string[];
+  recommended: number;
+}
+
 export const OUTPUTS = {
   plan: PLAN_SPEC,
   implementation: IMPLEMENTATION_SPEC,
@@ -137,6 +163,12 @@ export function extractJson(message: string): { ok: true; value: unknown } | { o
 
 function semanticProblems(kind: OutputKind, value: Record<string, unknown>): Issue[] {
   const length = (key: string) => (Array.isArray(value[key]) ? (value[key] as unknown[]).length : 0);
+  const questions = kind === 'plan' ? ((value.questions as Question[] | undefined) ?? []) : value.question ? [value.question as Question] : [];
+  const bad = questions.findIndex((q) => q.options.length < 2 || q.recommended > q.options.length);
+  if (bad >= 0) {
+    const path = kind === 'plan' ? `questions[${bad}]` : 'question';
+    return [{ path, message: 'pytanie wymaga co najmniej dwóch opcji, a recommended to numer jednej z nich (od 1)' }];
+  }
   if (kind === 'plan') {
     if (value.decision === 'blocked' && length('questions') === 0) {
       return [{ path: 'questions', message: 'decyzja blocked wymaga pytań do właściciela' }];
@@ -147,6 +179,13 @@ function semanticProblems(kind: OutputKind, value: Record<string, unknown>): Iss
     if (value.decision === 'planned' && length('questions') > 0) {
       return [{ path: 'questions', message: 'plan z decyzją planned nie może mieć otwartych pytań' }];
     }
+    // Lekcja z aplikacji: planer wybrał starszą wersję skrzyni bez magazynu dla Androida, a plan nie mówił dlaczego.
+    if (value.decision === 'planned' && length('dependencies') > 0 && length('decisions') === 0) {
+      return [{ path: 'decisions', message: 'plan z nowymi zależnościami wymaga decyzji z powodem i odrzuconymi opcjami' }];
+    }
+  }
+  if (kind === 'implementation' && value.question && value.status !== 'blocked') {
+    return [{ path: 'question', message: 'pytanie do właściciela wymaga statusu blocked' }];
   }
   if (kind === 'implementation' && value.status === 'blocked' && !value.blocker) {
     return [{ path: 'blocker', message: 'status blocked wymaga opisu blokady' }];
