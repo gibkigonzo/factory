@@ -72,6 +72,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 - `runs-on` jest ustawieniem: VPS właściciela podłączymy później jako self-hosted runner, tylko dla repo prywatnych.
 - Kod projektu buduje `runs_on` (implementer i CI), a planer, recenzenci i oceniacz ryzyka mogą działać na `agents_runs_on`. Aplikacja na macOS buduje się na runnerze macOS, który ma też Android SDK, a agenci zostają na Linuksie (15 listopada).
 - Ruleset na `main` w repo prywatnym wymaga GitHub Pro; decyzja przed Etapem 1.
+- Artefakty żyją 1 dzień (29 listopada 2026), bo przekazują dane tylko między jobami jednego przebiegu. Lekcja z pilota: zrzuty z domyślnych 90 dni retencji zapełniły limit miejsca konta na artefakty (ok. 1 GB) i dzienny przebieg padł.
 
 ### Tryb cienia (7 listopada 2026)
 

@@ -211,6 +211,7 @@ jobs:
         if: always()
         with:
           name: factory-architecture
+          retention-days: 1   # artefakt przekazuje dane tylko między jobami tego przebiegu
           path: |
             .factory/work/config.json
             .factory/work/architecture.json

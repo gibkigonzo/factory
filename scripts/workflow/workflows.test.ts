@@ -33,6 +33,15 @@ describe('workflowy fabryki', () => {
   });
 
   for (const [name, { text, data }] of Object.entries(workflows)) {
+    it(`${name}: artefakty żyją 1 dzień, bo przekazują dane tylko między jobami tego przebiegu`, () => {
+      // Lekcja z pilota: zrzuty z 90 dni domyślnej retencji zapełniły limit miejsca konta i zatrzymały taśmę.
+      for (const [job, def] of Object.entries(data.jobs ?? {})) {
+        for (const step of (def as Job).steps ?? []) {
+          if (step.uses?.startsWith('actions/upload-artifact@')) assert.equal(step.with?.['retention-days'], 1, `${name}/${job}: ${String(step.with?.name)}`);
+        }
+      }
+    });
+
     it(`${name}: każda akcja przypięta do commita z opisem wersji`, () => {
       // Etapy fabryki z tej samej wersji ($/) nie mają własnego pinu: wersję przypina projekt jednym uses.
       const uses = [...text.matchAll(/uses:\s*(\S+)(.*)$/gm)].filter(([, ref]) => !ref!.startsWith('$/'));
