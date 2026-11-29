@@ -189,6 +189,21 @@ describe('modele na etapach', () => {
     assertError(`${MINIMAL}models:\n  reviewers:\n    securty: opus\n`, 'factory.yml: models.reviewers.securty: perspektywa „securty” nie jest włączona');
   });
 
+  it('wysiłek etapów i doradca to opcje projektu; bez wpisu nie ma ich w konfiguracji', () => {
+    const base = loadConfig(MINIMAL, 'factory.yml');
+    assert.ok(base.ok);
+    assert.equal(base.config.effort, undefined);
+    assert.equal(base.config.advisor, undefined);
+    const custom = loadConfig(`${MINIMAL}effort:\n  planner: high\n  risk_assessor: low\n  reviewers:\n    default: medium\n    security: high\nadvisor:\n  implementer: opus\n`, 'factory.yml');
+    assert.ok(custom.ok, custom.ok ? '' : custom.errors.join('\n'));
+    assert.deepEqual(custom.config.effort, { planner: 'high', risk_assessor: 'low', reviewers: { default: 'medium', security: 'high' } });
+    assert.deepEqual(custom.config.advisor, { implementer: 'opus' });
+    assert.equal(errorsOf(`${MINIMAL}effort:\n  planner: ultra\n`).length, 1, 'tylko low, medium, high, xhigh, max');
+    assert.equal(errorsOf(`${MINIMAL}advisor:\n  implementer: gpt-5\n`).length, 1);
+    assert.equal(errorsOf(`${MINIMAL}advisor:\n  reviewer: opus\n`).length, 1, 'doradca tylko u planera i implementera');
+    assertError(`${MINIMAL}effort:\n  reviewers:\n    securty: high\n`, 'factory.yml: effort.reviewers.securty: perspektywa „securty” nie jest włączona; włączone: correctness, tests, security, maintainability, spec');
+  });
+
   it('preset języka nie ustawia modeli', () => {
     const base = readFileSync(new URL('../../presets/base.yml', import.meta.url), 'utf8');
     const presets: PresetSource = { list: () => ['base', 'x'], read: (name) => ({ base, x: 'models:\n  planner: haiku\n' })[name] };

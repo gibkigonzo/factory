@@ -34,7 +34,7 @@ Przykład rundy:
 
 Gdy właściciel chce zrobić spece z wielu notatek naraz („sesja backlogu”, „zróbmy spece z notatek”), przechodzisz je w jednej rozmowie, a taśmę uruchamia jedna zgoda na końcu.
 
-1. **Lista i wykluczenia.** Pokazujesz otwarte notatki `idea` (numer i tytuł, od najstarszej) i pytasz: „Biorę wszystkie? Napisz numery, które pominąć.” Pominięte zostają notatkami bez zmian. Notatkę za dużą na jeden spec proponujesz podzielić.
+1. **Lista i wykluczenia.** Pokazujesz otwarte notatki `idea` (numer i tytuł, od najstarszej) i pytasz: „Biorę wszystkie? Napisz numery, które pominąć.” Pominięte zostają notatkami bez zmian. Notatkę za dużą na jeden spec proponujesz podzielić. Zbiorczą notatkę „Drobne uwagi recenzentów” pokazujesz osobno, z liczbą uwag, i domyślnie ją pomijasz: bierzesz ją albo wybrane uwagi tylko wtedy, gdy właściciel je wskaże. Na końcu sesji proponujesz ją zamknąć, gdy nic z niej nie zostało do zrobienia.
 2. **Pytania dla całej paczki.** Rundy jak przy jednym specu, najwyżej 5 pytań w wiadomości, z numeracją ciągłą w całej sesji i numerem notatki przy każdym pytaniu. Decyzję wspólną dla kilku notatek pytasz raz.
 3. **Przegląd całości**, zanim pokażesz spece:
    - **sprzeczności:** gdy jedno zadanie zmienia to, co inne zakłada, rozstrzyga właściciel, zanim cokolwiek trafi na taśmę. Recenzent porównuje PR tylko z jego własnym specem, więc później tego nie złapie;

@@ -33,7 +33,7 @@ import type { SourceFile } from '../quality/duplicates.ts';
 import type { Dependency } from './dependencies.ts';
 import { nextRound, noChangeComment, roundComment } from './loop.ts';
 import { admit, closedDependencies, gate, queueState, release } from './queue.ts';
-import { followUpNote, noteMarker, parseFollowUps } from './followup.ts';
+import { followUpPlan, parseFollowUps } from './followup.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 import type { PanelSummary } from './report.ts';
 import { compareScreenshots, galleryComment, runScreenshots, unchangedVerdict, visualSummary, writeGallery } from './screenshots.ts';
@@ -222,15 +222,15 @@ function run(command: string | undefined, rest: string[]): string {
         v.evidence ? ((json(v.evidence) as Evidence).reviews ?? []) : [],
       );
     case 'follow-up': {
-      // Po merge'u PR fabryki: uwagi z ostatniego raportu oceny od konta taśmy → notatka do założenia (JSON: title, body)
-      // albo nic, gdy uwag nie ma albo notatka dla tego PR już jest.
+      // Po merge'u PR fabryki: uwagi z ostatniego raportu oceny od konta taśmy → JSON z osobną notatką (medium i wyżej)
+      // i komentarzem do zbiorczej notatki (low); pusty, gdy nie ma nic nowego do zapisania.
       const pr = Number(required(v.pr, '--pr'));
-      const existing = (optionalJson(required(v.raw, '--raw')) as { body?: string }[] | undefined) ?? [];
-      if (existing.some((issue) => issue.body?.includes(noteMarker(pr)))) return '';
+      const bodies = (path?: string) => ((path ? optionalJson(path) : undefined) as { body?: string }[] | undefined ?? []).map((i) => i.body ?? '');
       const comments = json(required(v.file, '--file')) as { user?: { login?: string }; body?: string }[];
       const report = comments.filter((c) => c.user?.login === 'github-actions[bot]' && c.body?.includes(REPORT_MARKER)).at(-1);
       const items = parseFollowUps(report?.body ?? '');
-      return items.length > 0 ? JSON.stringify(followUpNote({ pr, title: v.title, items })) : '';
+      const plan = followUpPlan({ pr, title: v.title, items, existing: bodies(required(v.raw, '--raw')), collective: bodies(v.previous) });
+      return plan.note || plan.minor ? JSON.stringify(plan) : '';
     }
     case 'plan-comment':
       return planComment(json(required(v.plan, '--plan')) as Parameters<typeof planComment>[0], v.note, usageFile(v.usage), waiting(v.waiting));
@@ -337,6 +337,10 @@ function run(command: string | undefined, rest: string[]): string {
       return DENIED_FOR_READERS;
     case 'model':
       return modelFor(p[0], config(v.config));
+    case 'effort':
+      return effortFor(p[0], config(v.config));
+    case 'advisor':
+      return advisorFor(p[0], config(v.config));
     case 'check-paths':
       return checkPaths(config(v.config));
     case 'screenshots': {
@@ -478,6 +482,18 @@ function limit(v: Values): number {
 function modelFor(stage: string | undefined, cfg: FactoryConfig): string {
   if (stage === 'planner' || stage === 'implementer' || stage === 'risk_assessor' || stage === 'architect') return cfg.models[stage];
   throw new UsageError('model: planner, implementer, risk_assessor albo architect');
+}
+
+/** Wysiłek etapu do flagi --effort; pusty, gdy projekt go nie ustawia (model działa na swoim domyślnym). */
+function effortFor(stage: string | undefined, cfg: FactoryConfig): string {
+  if (stage === 'planner' || stage === 'implementer' || stage === 'risk_assessor' || stage === 'architect') return cfg.effort?.[stage] ?? '';
+  throw new UsageError('effort: planner, implementer, risk_assessor albo architect');
+}
+
+/** Model doradcy do flagi --advisor; pusty, gdy projekt go nie włącza. */
+function advisorFor(stage: string | undefined, cfg: FactoryConfig): string {
+  if (stage === 'planner' || stage === 'implementer') return cfg.advisor?.[stage] ?? '';
+  throw new UsageError('advisor: planner albo implementer');
 }
 
 function checkPaths(cfg: FactoryConfig): string {

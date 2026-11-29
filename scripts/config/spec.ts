@@ -35,6 +35,15 @@ const names: Spec = { kind: 'list', item: name };
 export const MODEL = /^(opus|sonnet|haiku)$|^claude-[a-z0-9][a-z0-9.-]*$/;
 const model: Spec = { kind: 'string', pattern: MODEL, hint: 'opus, sonnet, haiku albo pełny identyfikator modelu claude-…' };
 
+/** Wysiłek rozumowania etapu (claude --effort); bez wpisu model działa na swoim domyślnym wysiłku. */
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type Effort = (typeof EFFORTS)[number];
+const effort: Spec = { kind: 'enum', values: EFFORTS };
+
+/** Model doradcy (claude --advisor): alias albo pełny identyfikator; doradca musi być co najmniej tak mocny jak model etapu. */
+export const ADVISOR = /^(opus|sonnet|fable)$|^claude-[a-z0-9][a-z0-9.-]*$/;
+const advisor: Spec = { kind: 'string', pattern: ADVISOR, hint: 'opus, sonnet, fable albo pełny identyfikator modelu claude-…' };
+
 function namedMap(value: Spec): Spec {
   return { kind: 'map', key: NAME, keyHint: NAME_HINT, value };
 }
@@ -97,7 +106,7 @@ export const SCHEMA: Extract<Spec, { kind: 'object' }> = {
       fields: {
         add: text,
         add_dev: text,
-        ecosystems: namedMap({ kind: 'object', fields: { add: text, add_dev: text, features: text } }),
+        ecosystems: namedMap({ kind: 'object', fields: { add: text, add_dev: text, features: text, target: text } }),
       },
     },
     zones: namedMap(globs),
@@ -113,6 +122,11 @@ export const SCHEMA: Extract<Spec, { kind: 'object' }> = {
       kind: 'object',
       fields: { planner: model, implementer: model, risk_assessor: model, architect: model, reviewers: namedMap(model) },
     },
+    effort: {
+      kind: 'object',
+      fields: { planner: effort, implementer: effort, risk_assessor: effort, architect: effort, reviewers: namedMap(effort) },
+    },
+    advisor: { kind: 'object', fields: { planner: advisor, implementer: advisor } },
     shadow: {
       kind: 'object',
       fields: {
@@ -216,6 +230,8 @@ export interface EcosystemCommands {
   add?: string;
   add_dev?: string;
   features?: string;
+  /** Flaga platformy pakietu, np. --target dla cargo add; planer podaje platformę w polu target zależności. */
+  target?: string;
 }
 
 export interface GateException {
@@ -264,6 +280,10 @@ export interface FactoryConfig {
     architect: string;
     reviewers: Record<string, string> & { default: string };
   };
+  /** Wysiłek na etapie i dla perspektyw recenzji (reviewers.default i nazwy perspektyw); brak wpisu: domyślny modelu. */
+  effort?: { planner?: Effort; implementer?: Effort; risk_assessor?: Effort; architect?: Effort; reviewers?: Record<string, Effort> };
+  /** Doradca w sesji planera albo implementera (eksperyment): mocniejszy model, którego agent pyta w kluczowych chwilach. */
+  advisor?: { planner?: string; implementer?: string };
   /** Progi Bramki 1 trybu cienia. */
   shadow: { gate_prs: number; min_agreement: number; max_false_low: number; min_low: number; revert_days: number };
   exceptions: GateException[];

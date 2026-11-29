@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { collect } from '../risk/collect.ts';
 import { InputError, loadProjectContext } from '../risk/project.ts';
-import { modelFor, panelFor } from './perspectives.ts';
+import { effortFor, modelFor, panelFor } from './perspectives.ts';
 import type { PanelEntry } from './perspectives.ts';
 
 export interface PanelMember {
@@ -19,6 +19,8 @@ export interface PanelMember {
   /** Subagent, który ocenia zmianę. */
   agent: string;
   model: string;
+  /** Wysiłek recenzenta (--effort); pusty: domyślny modelu. */
+  effort: string;
   reason: string;
   /** Plik z kryteriami dla recenzenta perspektywy projektu. */
   criteria?: string;
@@ -26,9 +28,9 @@ export interface PanelMember {
   screenshots?: boolean;
 }
 
-function member(entry: PanelEntry, model: string, out?: string): PanelMember {
+function member(entry: PanelEntry, model: string, effort: string, out?: string): PanelMember {
   const { def, reason } = entry;
-  const base = { name: def.name, title: def.title, source: def.source, model, reason, ...(def.screenshots ? { screenshots: true } : {}) };
+  const base = { name: def.name, title: def.title, source: def.source, model, effort, reason, ...(def.screenshots ? { screenshots: true } : {}) };
   if (def.source === 'catalog') return { ...base, agent: `review-${def.name}` };
   const criteria = out ? join(out, 'perspectives', `${def.name}.md`) : def.file;
   return { ...base, agent: 'review-project', criteria };
@@ -54,7 +56,7 @@ function main(): void {
       writeFileSync(join(values.out, 'perspectives', `${def.name}.md`), def.text);
     }
   }
-  const run = panel.run.map((entry) => member(entry, modelFor(context.config, entry.def.name), values.out));
+  const run = panel.run.map((entry) => member(entry, modelFor(context.config, entry.def.name), effortFor(context.config, entry.def.name), values.out));
   const skipped = panel.skipped.map(({ def, reason }) => ({ name: def.name, reason }));
   console.log(JSON.stringify({ config: context.source, run, skipped }, null, 2));
 }

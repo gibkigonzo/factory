@@ -346,6 +346,24 @@ describe('teksty publikowane przez workflow', () => {
     assert.ok(parsed.ok, parsed.ok ? '' : parsed.errors.join('\n'));
   });
 
+  it('wysiłek i doradca etapu z factory.yml; bez wpisu pusto, więc workflow nie dodaje flagi', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory-effort-'));
+    try {
+      const file = join(dir, 'config.json');
+      const cli = (args: string[]) => spawnSync(process.execPath, [new URL('./cli.ts', import.meta.url).pathname, ...args, '--config', file], { encoding: 'utf8' });
+      writeFileSync(file, JSON.stringify({ effort: { planner: 'high' }, advisor: { implementer: 'opus' } }));
+      assert.equal(cli(['effort', 'planner']).stdout.trim(), 'high');
+      assert.equal(cli(['effort', 'implementer']).stdout.trim(), '');
+      assert.equal(cli(['advisor', 'implementer']).stdout.trim(), 'opus');
+      assert.equal(cli(['advisor', 'planner']).stdout.trim(), '');
+      assert.notEqual(cli(['advisor', 'risk_assessor']).status, 0, 'doradca tylko u planera i implementera');
+      writeFileSync(file, JSON.stringify({}));
+      assert.equal(cli(['effort', 'architect']).stdout.trim(), '');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('pytanie implementera: odpowiedź /plan przed PR, /change w rundzie PR, nic bez pytania', () => {
     const dir = mkdtempSync(join(tmpdir(), 'factory-question-'));
     try {

@@ -343,6 +343,7 @@ describe('workflowy fabryki', () => {
     assert.match(block, /Plan właśnie powstaje/);
     assert.match(block, /Za późno na \\`\/plan\\`: implementer już pracuje/);
     assert.match(block, /for name in question blocked needs-approval queued factory:approved; do unlabel "\$name"; done/);
+    assert.ok(block.indexOf('label ready') > block.indexOf('for name in question') && block.indexOf('label ready') < block.indexOf('stage=plan'), 'plan w toku ma ready, więc kolejne /plan nie dostaje „za późno”');
     assert.match(block, /gh workflow run "\$WORKFLOW" --ref "\$DEFAULT" -f stage=plan -f issue="\$NUMBER" -f note="\$COMMENT"/);
     assert.ok(block.indexOf('Za późno') < block.indexOf('stage=plan'), 'najpierw sprawdzenie, potem nowy plan');
   });
@@ -531,7 +532,13 @@ describe('workflowy fabryki', () => {
       const retry = steps.find((step) => step.id === 'claude_retry')!;
       assert.equal(first['continue-on-error'], true, name);
       assert.ok(retry?.uses?.startsWith(CLAUDE), name);
-      assert.deepEqual(retry.with, first.with, `${name}: ponowna próba z tymi samymi ustawieniami`);
+      // Ponowna próba ma te same ustawienia poza doradcą: eksperymentalny doradca może nie wystartować w CI,
+      // więc druga próba rusza bez niego.
+      const advisor = " ${{ steps.data.outputs.advisor != '' && format('--advisor {0}', steps.data.outputs.advisor) || '' }}";
+      const withoutAdvisor = { ...first.with, claude_args: String(first.with?.claude_args).replace(advisor, '') };
+      assert.deepEqual(retry.with, withoutAdvisor, `${name}: ponowna próba z tymi samymi ustawieniami, bez doradcy`);
+      assert.equal(String(first.with?.claude_args).includes(advisor), name === 'plan' || name === 'implement', `${name}: doradca tylko u planera i implementera`);
+      assert.match(String(first.with?.claude_args), /--effort/, `${name}: wysiłek etapu z factory.yml`);
       assert.equal(first.with?.path_to_bun_executable, '${{ steps.bun.outputs.path }}', `${name}: Bun z npm, nie z GitHub Releases`);
       const bun = steps.find((step) => (step as { id?: string }).id === 'bun')!;
       assert.equal((bun as { 'continue-on-error'?: boolean })['continue-on-error'], true, `${name}: bez Buna z npm akcja pobiera go sama`);

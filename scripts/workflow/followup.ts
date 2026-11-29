@@ -1,12 +1,17 @@
 // Uwagi recenzentów, które zostały w PR po pętli poprawek. Medium i poważniejsze pętla odsyła do implementera,
 // więc zostają zwykle low, a medium i wyżej tylko po ostatniej rundzie. Raport oceny pokazuje je właścicielowi
-// i niesie w ukrytym bloku, a po merge'u skrypt zakłada z nich jedną notatkę `idea` + `follow-up` do sesji
-// backlogu. Bez Claude: treść to uwagi z werdyktów recenzentów, więc trafia do komentarzy bez znaczników taśmy.
+// i niesie w ukrytym bloku. Po merge'u skrypt zakłada z uwag medium i poważniejszych osobną notatkę `idea` + `follow-up`,
+// a drobiazgi (low) dopisuje komentarzem do jednej zbiorczej notatki projektu, którą sesja backlogu domyślnie pomija.
+// Lekcja z aplikacji: w dwa dni powstało pięć osobnych notatek, prawie same drobiazgi w testach.
+// Bez Claude: treść to uwagi z werdyktów recenzentów, więc trafia do komentarzy bez znaczników taśmy.
 
 import type { Finding, Review } from '../risk/types.ts';
 import { codeBlock, inert, SEVERITY } from './loop.ts';
 
 export const FOLLOW_UP_LABEL = 'follow-up';
+/** Znacznik zbiorczej notatki z drobnymi uwagami; jedna otwarta na projekt. */
+export const MINOR_MARKER = '<!-- factory:follow-up-minor -->';
+const MAJOR: readonly Finding['severity'][] = ['critical', 'high', 'medium'];
 const BLOCK = /<!-- factory:follow-up (\[.*?\]) -->/s;
 
 export interface FollowUp extends Finding {
@@ -46,7 +51,7 @@ export function followUpSection(items: readonly FollowUp[]): string[] {
     `**Uwagi recenzentów, które zostały (${items.length}):**`,
     ...items.map((f) => `- ${f.severity} · ${f.perspective}: ${inert(oneLine(f.issue))}${where(f)}`),
     '',
-    "Po merge'u fabryka zapisze je jako notatkę z etykietami `idea` i `follow-up`.",
+    "Po merge'u fabryka zapisze uwagi medium i poważniejsze jako osobną notatkę `idea` + `follow-up`, a drobiazgi dopisze do zbiorczej notatki „Drobne uwagi recenzentów”.",
     followUpBlock(items),
   ];
 }
@@ -93,4 +98,61 @@ export function followUpNote(input: { pr: number; title?: string; items: readonl
     '',
   ].join('\n');
   return { title: `Uwagi recenzentów po PR #${input.pr}${suffix}`, body };
+}
+
+/** Komentarz do zbiorczej notatki: drobne uwagi jednego PR, bez cytatów (są w raporcie oceny PR). */
+export function minorComment(input: { pr: number; title?: string; items: readonly FollowUp[] }): string {
+  const title = input.title ? `: ${oneLine(input.title).slice(0, 80)}` : '';
+  return [
+    noteMarker(input.pr),
+    `### PR #${input.pr}${title}`,
+    '',
+    ...input.items.map((f) => `- **${f.perspective}:** ${inert(oneLine(f.issue))}${where(f)}`),
+    '',
+  ].join('\n');
+}
+
+/** Zbiorcza notatka z drobnymi uwagami: zakłada ją pierwszy PR z drobiazgami, kolejne dopisują komentarze. */
+export function minorNote(): { title: string; body: string } {
+  return {
+    title: 'Drobne uwagi recenzentów',
+    body: [
+      MINOR_MARKER,
+      'Drobne uwagi recenzentów (waga `low`) ze scalonych PR fabryki. Każdy PR dopisuje tu komentarz zamiast osobnej notatki.',
+      '',
+      '_Sesja backlogu domyślnie pomija tę notatkę. Gdy chcesz coś z niej zrobić, wskaż ją albo konkretne uwagi w sesji backlogu; gdy nie, zamknij issue. Kolejne drobiazgi otworzą nową notatkę._',
+      '',
+    ].join('\n'),
+  };
+}
+
+export interface FollowUpPlan {
+  /** Osobna notatka z uwagami medium i poważniejszymi. */
+  note?: { title: string; body: string };
+  /** Drobiazgi do zbiorczej notatki: komentarz oraz tytuł i treść notatki, gdy żadna nie jest otwarta. */
+  minor?: { comment: string; title: string; body: string };
+}
+
+/**
+ * Co zrobić z uwagami po merge'u. existing: treść issue z etykietą follow-up (osobna notatka tego PR już jest),
+ * collective: komentarze otwartej zbiorczej notatki (drobiazgi tego PR już są). Ponowny przebieg niczego nie dubluje.
+ */
+export function followUpPlan(input: {
+  pr: number;
+  title?: string;
+  items: readonly FollowUp[];
+  existing: readonly string[];
+  collective: readonly string[];
+}): FollowUpPlan {
+  const marker = noteMarker(input.pr);
+  const major = input.items.filter((f) => MAJOR.includes(f.severity));
+  const minor = input.items.filter((f) => !MAJOR.includes(f.severity));
+  const result: FollowUpPlan = {};
+  if (major.length > 0 && !input.existing.some((body) => body.includes(marker))) {
+    result.note = followUpNote({ pr: input.pr, title: input.title, items: major });
+  }
+  if (minor.length > 0 && !input.collective.some((body) => body.includes(marker))) {
+    result.minor = { comment: minorComment({ pr: input.pr, title: input.title, items: minor }), ...minorNote() };
+  }
+  return result;
 }

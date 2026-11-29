@@ -136,7 +136,7 @@ Po wyjściu z trybu cienia merger scali Low od razu, a High zostawi Tobie. Scala
 ### Pętla poprawek i blokady
 
 - **Runda poprawek.** Czerwone CI, `request_changes` albo uwaga `medium` (także przy `approve`) odsyła PR do implementera z komentarzem „Runda poprawek N z M”: uwagi od najpoważniejszej, a przy czerwonym CI końcówka wyjścia padających komend. Przy czerwonym CI recenzenci nie ruszają, chyba że to ostatnia runda; po poprawce cały panel ocenia PR od nowa. Uwagi nierozstrzygnięte po `risk.max_review_rounds` rundach dają High.
-- **Uwagi, które zostały.** Raport oceny wymienia uwagi recenzentów, które zostały po pętli, zwykle `low`. Po merge'u taśma zakłada z nich jedną notatkę z etykietami `idea` i `follow-up`, z cytatami i numerem PR. Notatka trafia do sesji backlogu jak inne notatki, więc nie musisz pisać `/change` ani zakładać issue.
+- **Uwagi, które zostały.** Raport oceny wymienia uwagi recenzentów, które zostały po pętli, zwykle `low`. Po merge'u taśma zakłada z uwag `medium` i poważniejszych osobną notatkę z etykietami `idea` i `follow-up`, z cytatami i numerem PR. Drobiazgi (`low`) dopisuje komentarzem do jednej zbiorczej notatki projektu „Drobne uwagi recenzentów”, którą sesja backlogu domyślnie pomija. Nie musisz pisać `/change` ani zakładać issue, a backlog nie zarasta drobiazgami.
 - **Zadanie rundy** to uwagi z komentarza, nie issue od nowa. Twoje `/change` implementer wykonuje albo kończy blokadą z powodem; takie rundy nie zmniejszają limitu. Gdy żadna uwaga nie wymaga zmiany kodu, implementer oddaje rundę bez zmian z wyjaśnieniem, a recenzja rusza jeszcze raz.
 - **Co widzą recenzenci.** Każdy, a także oceniacz ryzyka, dostaje Twoje polecenia `/change` jako decyzje ważniejsze od specu, wynik CI z końcówką wyjścia każdej komendy (`ci.json`) i porównanie zrzutów z gałęzią główną. Recenzent wyglądu dostaje też uwagi, na które odpowiadała runda, żeby nie żądał ich odwrotności.
 - **Konflikty z gałęzią główną.** Każda runda zaczyna od scalenia gałęzi głównej: bez konfliktu robi to skrypt, a konflikty rozwiązuje implementer. Po zamknięciu PR fabryki kolejka sprawdza pozostałe otwarte PR i uruchamia rundę rozwiązania konfliktu (najwyżej 2 na PR, poza limitem rund).
@@ -219,7 +219,7 @@ Warstwy składają się w kolejności `base` → presety z `extends` → `factor
 | --- | --- | --- |
 | `project`, `extends` | projekt | nazwa projektu; presety, `base` zawsze pierwszy |
 | `commands` | projekt | komendy CI; wymagane `test` i `build`; implementer uruchamia tylko te; `format` uruchamia tylko implementer, CI go pomija |
-| `dependencies` | projekt | `add` i `add_dev`: instalacja zatwierdzonych pakietów, workflow dokleja `nazwa@wersja`; `ecosystems`: kolejne menedżery, np. `cargo` z flagą `features` |
+| `dependencies` | projekt | `add` i `add_dev`: instalacja zatwierdzonych pakietów, workflow dokleja `nazwa@wersja`; `ecosystems`: kolejne menedżery, np. `cargo` z flagami `features` i `target` (pakiet tylko dla jednej platformy) |
 | `zones`, `zone_tests` | wszystkie warstwy | ścieżki stref (`data`, `security`, `release`, `dependencies`, `factory`, `shared`, `code`) i testy spoza ścieżek strefy, które ją sprawdzają |
 | `files`, `disable_markers`, `assertion_markers` | wszystkie warstwy | klasy plików (kod, testy, lockfile'y, generowane, tłumaczenia), znaczniki wyłączeń i asercji |
 | `protected_files` | wszystkie warstwy | pliki, których agenci nie zapisują |
@@ -228,6 +228,8 @@ Warstwy składają się w kolejności `base` → presety z `extends` → `factor
 | `exceptions` | projekt | wyjątek od bramki jakości dla ścieżki, zawsze z powodem |
 | `reviewers` | `base`, projekt (`extra`) | perspektywy recenzji |
 | `models` | `base`, projekt | model na etapie i dla wybranych perspektyw |
+| `effort` | projekt | wysiłek rozumowania (`low` … `max`) na etapie i dla perspektyw; bez wpisu domyślny modelu |
+| `advisor` | projekt | eksperyment: doradca (mocniejszy model) w sesji planera albo implementera; ponowna próba sesji rusza bez niego |
 | `wip_limit`, `daily_runs` | `base`, projekt | zadania w toku naraz i dzienny limit przebiegów z Claude |
 | `evidence.screenshots` | projekt | komenda zrzutów ekranu |
 
@@ -323,7 +325,7 @@ Narzędzia spoza taśmy, np. aplikacja do prowadzenia projektów, czytają stan 
 - **Werdykt trybu cienia:** komentarz w PR z `<!-- factory:shadow -->` i blokiem `<!-- factory:shadow-data {…} -->`. JSON ma `pr`, `round`, `level` (`Low` albo `High`), `action` (`merge`, `escalate`, `split`, `fix-gates`), `reviews` (perspektywa, werdykt, pewność) i opcjonalnie `usage`. Ocena to reakcja `+1` albo `-1` właściciela na ten komentarz.
 - **Koszt etapu:** blok `<!-- factory:usage [{…}] -->` w komentarzu planu, opisie PR, komentarzu rundy albo werdykcie. Rekord ma `stage` (`plan`, `implement`, `review`, `assess`, `architecture`), `count`, `cost` (USD, równowartość cen API), `turns`, `ms`, tokeny (`input`, `output`, `cacheRead`, `cacheWrite`) i opcjonalnie `name` recenzenta.
 - **Problem taśmy:** blok `<!-- factory:line-problem {"stage", "problem", "at"} -->`.
-- **Uwagi po pętli:** raport oceny (`<!-- factory:report -->`) ma blok `<!-- factory:follow-up [{…}] -->`. Wpis ma `perspective`, `severity`, `issue` i opcjonalnie `file`, `line`, `evidence`; `<` i `>` są w JSON zakodowane jako `\u003c` i `\u003e`. Notatka po merge'u ma znacznik `<!-- factory:follow-up-note <numer PR> -->` i etykiety `idea` i `follow-up`.
+- **Uwagi po pętli:** raport oceny (`<!-- factory:report -->`) ma blok `<!-- factory:follow-up [{…}] -->`. Wpis ma `perspective`, `severity`, `issue` i opcjonalnie `file`, `line`, `evidence`; `<` i `>` są w JSON zakodowane jako `\u003c` i `\u003e`. Notatka po merge'u ma znacznik `<!-- factory:follow-up-note <numer PR> -->` i etykiety `idea` i `follow-up`. Zbiorcza notatka z drobiazgami ma w treści `<!-- factory:follow-up-minor -->`, a każdy jej komentarz zaczyna się znacznikiem `factory:follow-up-note` swojego PR.
 - **Dziennik:** `journal.json` na gałęzi `factory-journal` z polami `updated`, `stopped` (issue zatrzymania albo `null`), `tasks`, `cost`, `rows` (wiersz na zadanie: numery issue i PR, tytuł, stan, poziom, werdykt, ocena, rundy, koszt na etap i recenzenta) i `lineProblems`.
 - **Zatrzymanie taśmy:** otwarte issue z etykietą `factory:stopped`.
 

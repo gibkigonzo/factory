@@ -129,6 +129,10 @@ jobs:
                 exit 0
               fi
               for name in question blocked needs-approval queued factory:approved; do unlabel "$name"; done
+              # `ready` mówi, że plan powstaje: kolejne /plan dostaje wtedy „plan właśnie powstaje”, a nie „za późno”, a kolejka
+              # liczy planowane zadanie do limitu. Etykieta od konta workflowów nie uruchamia planera drugi raz; robi to dispatch.
+              # Lekcja z aplikacji: drugie /plan minutę po pierwszym dostało odpowiedź, że implementer już pracuje.
+              label ready
               # 👀 pod komentarzem: taśma przyjęła uwagę, a nowy plan pojawi się w issue.
               gh api "repos/$GH_REPO/issues/comments/$COMMENT/reactions" -f content=eyes >/dev/null || true
               gh workflow run "$WORKFLOW" --ref "$DEFAULT" -f stage=plan -f issue="$NUMBER" -f note="$COMMENT"

@@ -55,17 +55,19 @@ export function loadConfig(text: string, file: string, presets: PresetSource = p
   return { ok: true, config: withDefaults(merged) };
 }
 
-/** Model można ustawić tylko dla perspektywy, która jest włączona, albo jako `default`. */
+/** Model i wysiłek można ustawić tylko dla perspektywy, która jest włączona, albo jako `default`. */
 function checkReviewerModels(merged: Obj, file: string): string[] {
-  const models = getPath(merged, 'models.reviewers');
-  if (!isObject(models)) return [];
   const enabled = ['perspectives', 'extra'].flatMap((key) => {
     const list = getPath(merged, `reviewers.${key}`);
     return Array.isArray(list) ? list.map(String) : [];
   });
-  return Object.keys(models)
-    .filter((name) => name !== 'default' && !enabled.includes(name))
-    .map((name) => `${file}: models.reviewers.${name}: perspektywa „${name}” nie jest włączona; włączone: ${enabled.join(', ')}`);
+  return ['models', 'effort'].flatMap((section) => {
+    const values = getPath(merged, `${section}.reviewers`);
+    if (!isObject(values)) return [];
+    return Object.keys(values)
+      .filter((name) => name !== 'default' && !enabled.includes(name))
+      .map((name) => `${file}: ${section}.reviewers.${name}: perspektywa „${name}” nie jest włączona; włączone: ${enabled.join(', ')}`);
+  });
 }
 
 function parseLayer(text: string, file: string, kind: LayerKind, errors: string[]): Layer | undefined {

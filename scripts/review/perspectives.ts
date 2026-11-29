@@ -168,3 +168,8 @@ export function panelFor(
 export function modelFor(config: FactoryConfig, perspective: string): string {
   return config.models.reviewers[perspective] ?? config.models.reviewers.default;
 }
+
+/** Wysiłek recenzenta perspektywy: wpis perspektywy, potem reviewers.default; pusty, gdy projekt go nie ustawia. */
+export function effortFor(config: FactoryConfig, perspective: string): string {
+  return config.effort?.reviewers?.[perspective] ?? config.effort?.reviewers?.default ?? '';
+}
