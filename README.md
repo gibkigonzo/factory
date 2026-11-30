@@ -130,7 +130,7 @@ Po wyjściu z trybu cienia merger scali Low od razu, a High zostawi Tobie. Scala
 
 - **Decyzje i alternatywy.** Plan wymienia decyzje, których spec nie przesądza: wybór, powód i odrzucone opcje. Plan z nowymi pakietami zawsze uzasadnia ich wybór.
 - **Pytanie zamiast zgadywania.** Gdy wybór zmienia zachowanie widoczne dla Ciebie albo spec przesądza go inaczej, niż się da, planer albo implementer pyta w issue: opcje ze skutkiem i rekomendacja, etykiety `blocked` i `question`. Inne zadania idą w tym czasie dalej.
-- **`/plan <uwaga>`.** Póki plan czeka (zgoda, kolejka, pytanie), odpowiadasz literą opcji albo własnymi słowami, pytasz „dlaczego” albo zmieniasz kierunek. Planer robi nowy plan i odpowiada na każdą uwagę w sekcji „Odpowiedzi na Twoje uwagi”. Uwagi z `/plan` dostają też recenzenci i oceniacz ryzyka, tak jak `/change`. Plan, który od razu idzie do implementera, poprawiasz przez `/change` w PR.
+- **`/plan <uwaga>`.** Póki plan czeka (zgoda, kolejka, pytanie), odpowiadasz literą opcji albo własnymi słowami, pytasz „dlaczego” albo zmieniasz kierunek. Planer dostaje rozmowę z issue (pytania taśmy i Twoje `/plan` po kolei), więc „/plan A” trafia do właściwego pytania, robi nowy plan i odpowiada na każdą uwagę w sekcji „Odpowiedzi na Twoje uwagi”. Uwagi z `/plan` dostają też recenzenci i oceniacz ryzyka, tak jak `/change`. Plan, który od razu idzie do implementera, poprawiasz przez `/change` w PR.
 - **Dłuższa rozmowa** toczy się w sesji Claude Code na repo projektu, a jej wynik trafia do GitHuba: zmiana wymagań do specu, za Twoją zgodą, a uwaga do planu jako komentarz `/plan`.
 
 ### Pętla poprawek i blokady
@@ -228,6 +228,7 @@ Warstwy składają się w kolejności `base` → presety z `extends` → `factor
 | `exceptions` | projekt | wyjątek od bramki jakości dla ścieżki, zawsze z powodem |
 | `reviewers` | `base`, projekt (`extra`) | perspektywy recenzji |
 | `models` | `base`, projekt | model na etapie i dla wybranych perspektyw |
+| `read_dirs` | presety, projekt | katalogi spoza repo, które implementer czyta (np. źródła pobranych skrzyń Rusta z presetu `rust`); tylko w katalogu domowym |
 | `effort` | projekt | wysiłek rozumowania (`low` … `max`) na etapie i dla perspektyw; bez wpisu domyślny modelu |
 | `advisor` | projekt | eksperyment: doradca (mocniejszy model) w sesji planera albo implementera; ponowna próba sesji rusza bez niego |
 | `wip_limit`, `daily_runs` | `base`, projekt | zadania w toku naraz i dzienny limit przebiegów z Claude |

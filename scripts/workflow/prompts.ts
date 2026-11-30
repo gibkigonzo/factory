@@ -35,7 +35,7 @@ export function planPrompt(ctx: PromptContext): string {
       `\`factory.yml\` złożony z warstw (JSON): \`${ctx.work}/config.json\`. Nie uruchamiasz skryptów; konfigurację masz w tym pliku.`,
       'Plan dla człowieka (podejście, pliki, testy, założenia) wpisz w Markdown w pole `details`.',
       ...(owner
-        ? [`Uwagi właściciela do planu (\`/plan\`, od najstarszego): \`${owner}\`. To jego decyzje, ważniejsze od specu. Na każdą odpowiedz w \`replies\`.`]
+        ? [`Rozmowa z właścicielem o planie (pytania taśmy i jego komendy \`/plan\`, od najstarszego): \`${owner}\`. Jego uwagi to decyzje ważniejsze od specu; krótka odpowiedź, np. „A”, dotyczy ostatniego pytania taśmy przed nią. Na każdą uwagę odpowiedz w \`replies\`.`]
         : []),
     ]),
   ].join('\n\n');
@@ -54,7 +54,7 @@ export function architecturePrompt(ctx: PromptContext & { max: number }): string
   ].join('\n\n');
 }
 
-export function implementPrompt(ctx: PromptContext & { change?: boolean; screenshots?: string; conflicts?: string }): string {
+export function implementPrompt(ctx: PromptContext & { change?: boolean; screenshots?: string; conflicts?: string; readDirs?: readonly string[] }): string {
   const lines = [
     `Issue #${ctx.issue}: \`${ctx.work}/issue.md\`.`,
     `Plan planera (JSON): \`${ctx.work}/plan.json\`.`,
@@ -62,6 +62,12 @@ export function implementPrompt(ctx: PromptContext & { change?: boolean; screens
     'Gałąź, commit, push i PR robi workflow. Ty zmieniasz pliki w katalogu roboczym i uruchamiasz komendy z `commands`.',
     'Krótki opis zmian dla opisu PR wpisz w pole `summary`.',
   ];
+  // Źródła zależności spoza repo: API pakietów nowszych niż wiedza modelu sprawdzasz w kodzie, a nie z pamięci.
+  if (ctx.readDirs?.length) {
+    lines.push(
+      `Źródła zależności spoza repo czytasz narzędziami Read, Grep i Glob w: ${ctx.readDirs.map((d) => `\`${d}\``).join(', ')}. Pojawiają się po pierwszej kompilacji komendą z kontraktu (np. \`test\`). Tam sprawdzasz API pakietów, zamiast zgadywać.`,
+    );
+  }
   if (ctx.screenshots) {
     lines.push(
       `Komenda zrzutów z \`evidence.screenshots\`: \`${ctx.screenshots}\`. Zmienną \`FACTORY_SCREENSHOTS\` (katalog \`${ctx.work}/screenshots\`) workflow już ustawił, więc uruchamiasz ją dosłownie. Gdy zmiana dotyczy wyglądu, obejrzyj narzędziem Read zrzuty zmienionych sekcji (\`<nazwa>@<szerokość>.png\`) obok wzorca (\`.ref.png\`) i popraw różnice, zanim oddasz zmianę.`,

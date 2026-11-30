@@ -2,6 +2,12 @@
 # Testy jednostkowe trzymaj w osobnym pliku, np. src/foo/tests.rs dołączonym przez `#[cfg(test)] mod tests;`.
 # Test w tym samym pliku co kod fabryka liczy jak kod: do rozmiaru zmiany i do reguły „brak testów”.
 
+# Źródła pobranych skrzyń leżą poza repo. Implementer czyta je, żeby poznać API zależności nowszych niż wiedza modelu
+# (lekcja z aplikacji: bez tego implementer nie mógł sprawdzić API keyring-core 1). Bez ~/.cargo/credentials*.
+read_dirs:
+  - "~/.cargo/registry/src"
+  - "~/.cargo/git/checkouts"
+
 zones:
   factory:
     - "**/clippy.toml"

@@ -96,8 +96,8 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 
 - Dyskusja w Claude Code, decyzja w GitHubie: agenci taśmy widzą tylko GitHub, więc ustalenie z rozmowy trafia do specu (za zgodą właściciela) albo do komentarza `/plan`.
 - Plan uzasadnia decyzje (`decisions`: wybór, powód, odrzucone opcje), a plan z nowymi pakietami bez decyzji nie przechodzi sprawdzenia. Lekcja z aplikacji: planer wybrał starszą wersję skrzyni bez magazynu dla Androida, a plan nie mówił dlaczego.
-- Decyzja właściciela to pytanie w issue z opcjami i rekomendacją (`blocked` + `question`), a nie sama blokada; inne zadania idą dalej. Wzór: fabryka agentów, w której agent nie pyta na czacie, tylko w zgłoszeniu.
-- `/plan <uwaga>` działa, gdy plan czeka. Planer czyta wszystkie `/plan` z issue i odpowiada na każdą w `replies`, a recenzenci i oceniacz dostają je razem z `/change`. Plan, który od razu trafia do implementera, poprawia `/change` w PR.
+- Decyzja właściciela to pytanie w issue z opcjami i rekomendacją (`blocked` + `question`), a nie sama blokada; inne zadania idą dalej. Pytanie dotyczy tylko zadania i produktu; brak uprawnienia czy narzędzia to problem taśmy. Implementer czyta źródła zależności spoza repo (`read_dirs`, np. z presetu `rust`), bo API pakietów nowszych niż wiedza modelu sprawdza w kodzie. Wzór: fabryka agentów, w której agent nie pyta na czacie, tylko w zgłoszeniu.
+- `/plan <uwaga>` działa, gdy plan czeka. Planer czyta rozmowę z issue: pytania taśmy i wszystkie `/plan`, od najstarszego (lekcja z aplikacji: bez pytania planer odczytał „/plan A” jako opcję z innej sprawy). Odpowiada na każdą uwagę w `replies`, a recenzenci i oceniacz dostają je razem z `/change`. Plan, który od razu trafia do implementera, poprawia `/change` w PR.
 
 ### Koszt (7 listopada 2026)
 

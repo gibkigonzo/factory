@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isOutputKind, OUTPUTS, parseOutput } from '../agents/output.ts';
 import type { Question } from '../agents/output.ts';
+import { READ_DIR } from '../config/spec.ts';
 import type { FactoryConfig } from '../config/spec.ts';
 import type { Assessment, Evidence, Review } from '../risk/types.ts';
 import { collectIssueTasks, collectLineProblems, collectRecords, factoryIssues, stopState } from '../shadow/collect.ts';
@@ -108,7 +109,8 @@ function prompt(stage: string | undefined, v: Values): string {
   if (stage === 'plan') return planPrompt(ctx);
   if (stage === 'implement') {
     const cfg = optionalJson(join(ctx.work, 'config.json')) as FactoryConfig | undefined;
-    return implementPrompt({ ...ctx, change: v.change, screenshots: cfg?.evidence?.screenshots, conflicts: v.conflicts });
+    const readDirs = v.dir ? (cfg?.read_dirs ?? []).filter((d) => READ_DIR.test(d)).map((d) => `${v.dir}${d.slice(1)}`) : [];
+    return implementPrompt({ ...ctx, change: v.change, screenshots: cfg?.evidence?.screenshots, conflicts: v.conflicts, readDirs });
   }
   if (stage === 'review') {
     return reviewPrompt({ ...ctx, agent: required(v.agent, '--agent'), criteria: v.criteria, previousRound: v.previous });
@@ -339,6 +341,12 @@ function run(command: string | undefined, rest: string[]): string {
       return modelFor(p[0], config(v.config));
     case 'effort':
       return effortFor(p[0], config(v.config));
+    case 'read-dirs': {
+      // Katalogi spoza repo (read_dirs) jako ścieżki bezwzględne, po jednej w linii; ~ to katalog domowy runnera.
+      const home = required(v.dir, '--dir');
+      if (!/^\/[A-Za-z0-9._\/-]+$/.test(home)) throw new UsageError(`read-dirs: nieprawidłowy katalog domowy: ${home}`);
+      return config(v.config).read_dirs.filter((d) => READ_DIR.test(d)).map((d) => `${home}${d.slice(1)}`).join('\n');
+    }
     case 'advisor':
       return advisorFor(p[0], config(v.config));
     case 'check-paths':

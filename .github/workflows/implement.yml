@@ -139,8 +139,16 @@ jobs:
           echo "kind=$KIND" >> "$GITHUB_OUTPUT"
           CONFLICTS=""
           if [ -s "$W/conflicts.txt" ]; then CONFLICTS="--conflicts $W/conflicts.txt"; fi
-          node "$F/scripts/workflow/cli.ts" prompt implement --work "$W" --issue "$ISSUE" $CHANGE $CONFLICTS > "$W/prompt.md"
+          node "$F/scripts/workflow/cli.ts" prompt implement --work "$W" --issue "$ISSUE" --dir "$HOME" $CHANGE $CONFLICTS > "$W/prompt.md"
+          # Katalogi spoza repo do odczytu (read_dirs, np. źródła skrzyń Rusta): implementer sprawdza w nich API zależności.
+          # Katalog powstaje zawczasu, bo źródła pobiera dopiero pierwsza kompilacja w sesji, a --add-dir wskazuje istniejący.
+          ADD_DIRS=""
+          for DIR in $(node "$F/scripts/workflow/cli.ts" read-dirs --config "$W/config.json" --dir "$HOME"); do
+            mkdir -p "$DIR"
+            ADD_DIRS="$ADD_DIRS --add-dir $DIR"
+          done
           {
+            echo "add_dirs=${ADD_DIRS# }"
             echo "title=$(gh issue view "$ISSUE" --json title --jq .title)"
             echo "model=$(node "$F/scripts/workflow/cli.ts" model implementer --config "$W/config.json")"
             echo "effort=$(node "$F/scripts/workflow/cli.ts" effort implementer --config "$W/config.json")"
@@ -237,6 +245,7 @@ jobs:
           prompt: ${{ steps.data.outputs.prompt }}
           claude_args: >-
             --model ${{ steps.data.outputs.model }}
+            ${{ steps.data.outputs.add_dirs }}
             ${{ steps.data.outputs.effort != '' && format('--effort {0}', steps.data.outputs.effort) || '' }}
             ${{ steps.data.outputs.advisor != '' && format('--advisor {0}', steps.data.outputs.advisor) || '' }}
             --allowedTools "${{ steps.data.outputs.tools }}"
@@ -276,6 +285,7 @@ jobs:
           prompt: ${{ steps.data.outputs.prompt }}
           claude_args: >-
             --model ${{ steps.data.outputs.model }}
+            ${{ steps.data.outputs.add_dirs }}
             ${{ steps.data.outputs.effort != '' && format('--effort {0}', steps.data.outputs.effort) || '' }}
             --allowedTools "${{ steps.data.outputs.tools }}"
             --disallowedTools WebFetch,WebSearch

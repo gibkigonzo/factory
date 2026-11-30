@@ -220,7 +220,7 @@ describe('polecenia właściciela dla recenzentów', () => {
   it('planer widzi uwagi /plan właściciela i odpowiada na nie; bez uwag prompt się nie zmienia', () => {
     const work = mkdtempSync(join(tmpdir(), 'factory-owner-plan-'));
     try {
-      const line = /Uwagi właściciela do planu \(`\/plan`, od najstarszego\): `.*owner\.md`.*Na każdą odpowiedz w `replies`/;
+      const line = /Rozmowa z właścicielem o planie \(pytania taśmy i jego komendy `\/plan`, od najstarszego\): `.*owner\.md`.*dotyczy ostatniego pytania taśmy.*Na każdą uwagę odpowiedz w `replies`/;
       assert.doesNotMatch(planPrompt({ work, issue: 12 }), line);
       writeFileSync(join(work, 'owner.md'), '### 2026-11-29 18:00 UTC\n\n/plan czemu keyring@3, a nie keyring@4?\n');
       assert.match(planPrompt({ work, issue: 12 }), line);
@@ -344,6 +344,23 @@ describe('teksty publikowane przez workflow', () => {
     assert.match(body, /- a → test: b/);
     const parsed = parseOutput('implementation', body, 'pr.md');
     assert.ok(parsed.ok, parsed.ok ? '' : parsed.errors.join('\n'));
+  });
+
+  it('katalogi do odczytu: ścieżki bezwzględne od katalogu domowego, w poleceniu implementera, odrzucony zły katalog domowy', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory-read-dirs-'));
+    try {
+      const file = join(dir, 'config.json');
+      const cli = (args: string[]) => spawnSync(process.execPath, [new URL('./cli.ts', import.meta.url).pathname, ...args], { encoding: 'utf8' });
+      writeFileSync(file, JSON.stringify({ read_dirs: ['~/.cargo/registry/src', '~/.cargo/git/checkouts'] }));
+      assert.equal(cli(['read-dirs', '--config', file, '--dir', '/Users/runner']).stdout.trim(), '/Users/runner/.cargo/registry/src\n/Users/runner/.cargo/git/checkouts');
+      assert.notEqual(cli(['read-dirs', '--config', file, '--dir', '/home/a b']).status, 0);
+      writeFileSync(join(dir, 'config.json'), JSON.stringify({ read_dirs: ['~/.cargo/registry/src'] }));
+      const prompt = cli(['prompt', 'implement', '--work', dir, '--issue', '12', '--dir', '/Users/runner']).stdout;
+      assert.match(prompt, /Źródła zależności spoza repo czytasz narzędziami Read, Grep i Glob w: `\/Users\/runner\/\.cargo\/registry\/src`/);
+      assert.doesNotMatch(cli(['prompt', 'implement', '--work', dir, '--issue', '12']).stdout, /Źródła zależności spoza repo/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('wysiłek i doradca etapu z factory.yml; bez wpisu pusto, więc workflow nie dodaje flagi', () => {

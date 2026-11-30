@@ -297,8 +297,8 @@ describe('workflowy fabryki', () => {
   });
 
   it('polecenia właściciela i kont zaufanych od najstarszego: /change z PR i /plan z issue dla recenzentów, /plan dla planera', () => {
-    assert.match(workflows.review!.text, /owner-notes\.sh" ",\$OWNER,\$EXTRA," \\\n\s*"\$RUNNER_TEMP\/comments\.jsonl=change" "\$RUNNER_TEMP\/issue-comments\.jsonl=plan" > "\$W\/owner\.md"/);
-    assert.match(workflows.plan!.text, /owner-notes\.sh" ",\$OWNER,\$EXTRA," "\$RUNNER_TEMP\/comments\.jsonl=plan" > "\$W\/owner\.md"/);
+    assert.match(workflows.review!.text, /owner-notes\.sh" ",\$OWNER,\$EXTRA," \\\n\s*"\$RUNNER_TEMP\/comments\.jsonl=change" "\$RUNNER_TEMP\/issue-comments\.jsonl=plan,ask" > "\$W\/owner\.md"/);
+    assert.match(workflows.plan!.text, /owner-notes\.sh" ",\$OWNER,\$EXTRA," "\$RUNNER_TEMP\/comments\.jsonl=plan,ask" > "\$W\/owner\.md"/);
     const dir = mkdtempSync(join(tmpdir(), 'factory-owner-'));
     try {
       const pr = [
@@ -328,6 +328,25 @@ describe('workflowy fabryki', () => {
       );
       assert.equal(notes(`${join(dir, 'issue.jsonl')}=plan`), '### 2026-11-13 10:00 UTC\n\n/plan czemu keyring@3?\n');
       assert.equal(notes(`${join(dir, 'brak.jsonl')}=plan`).trim(), '', 'brak komentarzy to pusty plik');
+      // Pytania taśmy: odpowiedź „/plan A” ma sens tylko obok pytania, na które odpowiada.
+      const question = '<!-- factory:blocked -->\n**Implementer nie dokończył zadania:** decyzja\n\n**Pytanie do Ciebie:** Którą cechę włączyć?\n\n- **A.** keychain _(rekomendacja)_\n- **B.** protected\n\nOdpowiedz komentarzem `/plan <odpowiedź>`, np. `/plan A`, albo własnymi słowami.\n\nLog: https://example';
+      write('dialog.jsonl', [
+        { login: 'github-actions[bot]', body: question, created_at: '2026-11-29T18:35:00Z' },
+        { login: 'wlasciciel', body: '/plan A', created_at: '2026-11-29T18:52:00Z' },
+        { login: 'github-actions[bot]', body: 'Zadanie się zwolniło.', created_at: '2026-11-29T18:56:00Z' },
+      ]);
+      assert.equal(
+        notes(`${join(dir, 'dialog.jsonl')}=plan,ask`),
+        '### 2026-11-29 18:35 UTC · pytanie taśmy\n\n**Pytanie do Ciebie:** Którą cechę włączyć?\n\n- **A.** keychain _(rekomendacja)_\n- **B.** protected\n\nOdpowiedz komentarzem `/plan <odpowiedź>`, np. `/plan A`, albo własnymi słowami.\n\n### 2026-11-29 18:52 UTC\n\n/plan A\n',
+      );
+      assert.equal(notes(`${join(dir, 'dialog.jsonl')}=plan`), '### 2026-11-29 18:52 UTC\n\n/plan A\n', 'bez ask tylko komendy');
+      write('ask-only.jsonl', [{ login: 'github-actions[bot]', body: question, created_at: '2026-11-29T18:35:00Z' }]);
+      assert.equal(notes(`${join(dir, 'ask-only.jsonl')}=plan,ask`).trim(), '', 'same pytania bez odpowiedzi to nie rozmowa');
+      write('forged.jsonl', [
+        { login: 'obcy', body: question, created_at: '2026-11-29T18:35:00Z' },
+        { login: 'wlasciciel', body: '/plan B', created_at: '2026-11-29T18:52:00Z' },
+      ]);
+      assert.doesNotMatch(notes(`${join(dir, 'forged.jsonl')}=plan,ask`), /pytanie taśmy/, 'pytanie liczy się tylko od konta taśmy');
       const bad = spawnSync('bash', [join(ROOT, 'scripts/workflow/owner-notes.sh'), ',a,', `${join(dir, 'pr.jsonl')}=change|.*`], { encoding: 'utf8' });
       assert.notEqual(bad.status, 0, 'lista komend nie wstrzyknie wyrażenia regularnego');
     } finally {
@@ -346,6 +365,18 @@ describe('workflowy fabryki', () => {
     assert.ok(block.indexOf('label ready') > block.indexOf('for name in question') && block.indexOf('label ready') < block.indexOf('stage=plan'), 'plan w toku ma ready, więc kolejne /plan nie dostaje „za późno”');
     assert.match(block, /gh workflow run "\$WORKFLOW" --ref "\$DEFAULT" -f stage=plan -f issue="\$NUMBER" -f note="\$COMMENT"/);
     assert.ok(block.indexOf('Za późno') < block.indexOf('stage=plan'), 'najpierw sprawdzenie, potem nowy plan');
+  });
+
+  it('implementer czyta źródła zależności spoza repo (--add-dir z read_dirs) w obu próbach sesji; zgoda pokazuje platformę', () => {
+    const implement = workflows.implement!.text;
+    assert.match(implement, /for DIR in \$\(node "\$F\/scripts\/workflow\/cli\.ts" read-dirs --config "\$W\/config\.json" --dir "\$HOME"\); do\n\s*mkdir -p "\$DIR"/);
+    assert.equal(implement.match(/\$\{\{ steps\.data\.outputs\.add_dirs \}\}/g)?.length, 2);
+    assert.match(implement, /prompt implement --work "\$W" --issue "\$ISSUE" --dir "\$HOME"/);
+    const deps = /DEPS=\$\(jq -r '([\s\S]*?)' plan\.json\)/.exec(workflows.plan!.text)?.[1];
+    assert.ok(deps, 'wyrażenie listy zależności w komunikacie o zgodzie');
+    const plan = { dependencies: [{ name: 'android-native-keyring-store', version: '1', ecosystem: 'cargo', target: 'cfg(target_os = "android")' }] };
+    const run = spawnSync('jq', ['-r', deps!.replace(/\n\s*/g, ' ')], { input: JSON.stringify(plan), encoding: 'utf8' });
+    assert.equal(run.stdout.trim(), '`android-native-keyring-store@1` (cargo) tylko dla cfg(target_os = "android")');
   });
 
   it('pytanie do właściciela: etykieta question przy pytaniu planera i implementera, zdejmowana przy nowym planie i po PR', () => {
