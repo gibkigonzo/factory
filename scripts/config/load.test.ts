@@ -189,6 +189,21 @@ describe('modele na etapach', () => {
     assertError(`${MINIMAL}models:\n  reviewers:\n    securty: opus\n`, 'factory.yml: models.reviewers.securty: perspektywa „securty” nie jest włączona');
   });
 
+  it('katalogi spoza repo do odczytu: tylko w katalogu domowym, bez . i ..; preset rust podaje źródła skrzyń', () => {
+    const minimal = loadConfig(MINIMAL, 'factory.yml');
+    assert.ok(minimal.ok);
+    assert.deepEqual(minimal.config.read_dirs, []);
+    const ok = loadConfig(`${MINIMAL}read_dirs: ["~/.cache/x", "~/.cargo/registry/src"]\n`, 'factory.yml');
+    assert.ok(ok.ok, ok.ok ? '' : ok.errors.join('\n'));
+    assert.deepEqual(ok.config.read_dirs, ['~/.cache/x', '~/.cargo/registry/src']);
+    for (const bad of ['/etc', '~', '~/../root', '~/.cargo/../.ssh', '~/a b', '$HOME/x']) {
+      assert.equal(errorsOf(`${MINIMAL}read_dirs: [${JSON.stringify(bad)}]\n`).length, 1, bad);
+    }
+    const rust = readFileSync(new URL('../../presets/rust.yml', import.meta.url), 'utf8');
+    assert.match(rust, /read_dirs:\n {2}- "~\/\.cargo\/registry\/src"\n {2}- "~\/\.cargo\/git\/checkouts"/);
+    assert.doesNotMatch(rust, /- "~\/\.cargo\/credentials/, 'bez danych logowania cargo');
+  });
+
   it('wysiłek etapów i doradca to opcje projektu; bez wpisu nie ma ich w konfiguracji', () => {
     const base = loadConfig(MINIMAL, 'factory.yml');
     assert.ok(base.ok);

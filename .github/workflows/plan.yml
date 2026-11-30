@@ -151,10 +151,10 @@ jobs:
         run: |
           node "$F/scripts/config/cli.ts" factory.yml --json > "$W/config.json"
           gh issue view "$ISSUE" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$W/issue.md"
-          # Uwagi właściciela do planu: komentarze /plan (pytania, odpowiedzi, polecenia), od najstarszego.
+          # Rozmowa o planie: pytania taśmy i komentarze /plan właściciela (pytania, odpowiedzi, polecenia), od najstarszego.
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
             --jq '.[] | {login: .user.login, body: (.body // ""), created_at}' > "$RUNNER_TEMP/comments.jsonl"
-          bash "$F/scripts/workflow/owner-notes.sh" ",$OWNER,$EXTRA," "$RUNNER_TEMP/comments.jsonl=plan" > "$W/owner.md"
+          bash "$F/scripts/workflow/owner-notes.sh" ",$OWNER,$EXTRA," "$RUNNER_TEMP/comments.jsonl=plan,ask" > "$W/owner.md"
           node "$F/scripts/workflow/cli.ts" prompt plan --work "$W" --issue "$ISSUE" > "$W/prompt.md"
           if [ "$NOTE" = split ]; then
             printf '\nWłaściciel poprosił o podział tego zadania komendą /split. Zaproponuj decyzję split.\n' >> "$W/prompt.md"
@@ -355,6 +355,7 @@ jobs:
           if [ "$DECISION" = planned ]; then
             DEPS=$(jq -r '[.dependencies // [] | .[] | "`\(.name)@\(.version)`" + (if .ecosystem then " (\(.ecosystem))" else "" end)
               + (if (.features // []) != [] then " z funkcjami \((.features // []) | join(", "))" else "" end)
+              + (if .target then " tylko dla \(.target)" else "" end)
               + (if .dev then " (dev)" else "" end)] | join(", ")' plan.json)
             if [ -n "$DEPS" ]; then
               WAITING=approval

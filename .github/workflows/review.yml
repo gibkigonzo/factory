@@ -278,7 +278,7 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
             --jq '.[] | {login: .user.login, body: (.body // ""), created_at}' > "$RUNNER_TEMP/issue-comments.jsonl"
           bash "$F/scripts/workflow/owner-notes.sh" ",$OWNER,$EXTRA," \
-            "$RUNNER_TEMP/comments.jsonl=change" "$RUNNER_TEMP/issue-comments.jsonl=plan" > "$W/owner.md"
+            "$RUNNER_TEMP/comments.jsonl=change" "$RUNNER_TEMP/issue-comments.jsonl=plan,ask" > "$W/owner.md"
           echo "matrix=$(jq -c .run "$W/panel.json")" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

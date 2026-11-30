@@ -44,6 +44,13 @@ const effort: Spec = { kind: 'enum', values: EFFORTS };
 export const ADVISOR = /^(opus|sonnet|fable)$|^claude-[a-z0-9][a-z0-9.-]*$/;
 const advisor: Spec = { kind: 'string', pattern: ADVISOR, hint: 'opus, sonnet, fable albo pełny identyfikator modelu claude-…' };
 
+/**
+ * Katalog spoza repo, który implementer może czytać, np. źródła pobranych zależności (~/.cargo/registry/src).
+ * Tylko w katalogu domowym runnera i bez segmentów `.` i `..`, więc nie wskaże niczego poza nim.
+ */
+export const READ_DIR = /^~(\/(?!\.\.?(\/|$))[A-Za-z0-9._-]+)+$/;
+const readDir: Spec = { kind: 'string', pattern: READ_DIR, hint: 'ścieżka w katalogu domowym, np. ~/.cargo/registry/src' };
+
 function namedMap(value: Spec): Spec {
   return { kind: 'map', key: NAME, keyHint: NAME_HINT, value };
 }
@@ -127,6 +134,7 @@ export const SCHEMA: Extract<Spec, { kind: 'object' }> = {
       fields: { planner: effort, implementer: effort, risk_assessor: effort, architect: effort, reviewers: namedMap(effort) },
     },
     advisor: { kind: 'object', fields: { planner: advisor, implementer: advisor } },
+    read_dirs: { kind: 'list', item: readDir },
     shadow: {
       kind: 'object',
       fields: {
@@ -185,7 +193,7 @@ export const BASE_ONLY: Record<string, string> = {
 };
 
 /** Pola presetu języka lub frameworka. */
-export const PRESET_FIELDS = ['zones', 'zone_tests', 'files', 'disable_markers', 'assertion_markers', 'protected_files'] as const;
+export const PRESET_FIELDS = ['zones', 'zone_tests', 'files', 'disable_markers', 'assertion_markers', 'protected_files', 'read_dirs'] as const;
 
 export const REQUIRED: Record<LayerKind, readonly string[]> = {
   base: [
@@ -284,6 +292,8 @@ export interface FactoryConfig {
   effort?: { planner?: Effort; implementer?: Effort; risk_assessor?: Effort; architect?: Effort; reviewers?: Record<string, Effort> };
   /** Doradca w sesji planera albo implementera (eksperyment): mocniejszy model, którego agent pyta w kluczowych chwilach. */
   advisor?: { planner?: string; implementer?: string };
+  /** Katalogi spoza repo do odczytu przez implementera (--add-dir), np. źródła zależności; ścieżki od ~/. */
+  read_dirs: string[];
   /** Progi Bramki 1 trybu cienia. */
   shadow: { gate_prs: number; min_agreement: number; max_false_low: number; min_low: number; revert_days: number };
   exceptions: GateException[];
