@@ -379,6 +379,16 @@ describe('workflowy fabryki', () => {
     assert.equal(run.stdout.trim(), '`android-native-keyring-store@1` (cargo) tylko dla cfg(target_os = "android")');
   });
 
+  it('przerwana implementacja (np. brak runnera) też dostaje komentarz w issue i PR oraz zwalnia kolejkę', () => {
+    const job = workflows.implement!.data.jobs.failed as Job & { if?: string };
+    assert.match(String(job.if), /failure\(\) \|\| cancelled\(\)/);
+    assert.equal(job.permissions?.['pull-requests'], 'write', 'komentarz w PR wymaga prawa zapisu PR');
+    const run = String(job.steps?.[0]?.run);
+    assert.match(run, /if \[ "\$RESULT" = cancelled \]; then[\s\S]*nie przydzielił runnera/);
+    assert.match(run, /if \[ -n "\$PR" \]; then gh pr comment "\$PR" --body "\$BODY"/);
+    assert.match(run, /-f stage=queue/);
+  });
+
   it('pytanie do właściciela: etykieta question przy pytaniu planera i implementera, zdejmowana przy nowym planie i po PR', () => {
     const plan = workflows.plan!.text;
     assert.match(plan, /blocked\)\n[\s\S]*?gh issue edit "\$ISSUE" --add-label blocked --add-label question/);
