@@ -12,7 +12,7 @@ Ustalasz z właścicielem, jak projekt ma wyglądać w kodzie, zanim taśma dost
 - **repo projektu** w tej sesji, puste albo z kodem;
 - **repo fabryki** (szablony, presety, walidator `scripts/config/cli.ts`); w sesji w chmurze dołączasz je do sesji;
 - **opis projektu od właściciela** i jego dokument projektowy, jeśli go wskaże;
-- **narzędzie do makiet**, jeśli projekt ma wygląd: w czym powstają makiety i co z niego da się wyeksportować.
+- **narzędzie do makiet**, jeśli projekt ma wygląd: w czym powstają makiety i co z niego da się wyeksportować. Domyślnie styl to Design System w Claude Design, który zmienia właściciel, a widoki to makiety HTML w `design/` złożone z tego systemu w sesji Claude Code.
 
 Nie pytasz o nic, na co odpowiada repo albo dokument. Istniejący kod czytasz przed pierwszą rundą.
 

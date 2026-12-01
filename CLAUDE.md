@@ -160,6 +160,12 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 - O wspólnych elementach decyduje właściciel w konwencjach projektu; nowy wspólny komponent albo wariant widzi w planie jako „Wspólny element: …”.
 - Gdy element nie pasuje, wspólny komponent dostaje wariant zamiast nadpisania w miejscu użycia (`maintainability` zgłasza nadpisanie jako `medium`). Przycisk to `button`, link to `a`, także gdy na razie nic nie robi; pilnuje tego `accessibility-web`. Lekcja z pilota: `span` udający przycisk, ze wspólną klasą nadpisaną przez `!important`, przeszedł recenzję bez uwag.
 
+### Design System i makiety (1 grudnia 2026)
+
+- Styl projektu z wyglądem (kolory, typografia, odstępy, komponenty z wytycznymi) to Design System w Claude Design. Definiuje go i zmienia właściciel. Zmiana stylu idzie najpierw do systemu, potem do motywu w repo, a makieta nie dodaje niczego, czego system nie ma (np. nowego koloru).
+- Widoki to makiety HTML w `design/`, złożone z tokenów i komponentów systemu. Robi je Claude w sesji Claude Code, także z telefonu. Właściciel akceptuje je na zrzutach przy 390 i 1280 px, a do repo trafiają przez PR.
+- Powód: Claude Design działa tylko na komputerze, a każdy krok właściciela ma dać się zrobić z telefonu. Styl zmienia się rzadko, a widoków jest dużo. Lekcja z aplikacji: makiety zrobione bez systemu dodały dwa kolory sygnałowe, których system nie ma.
+
 ## Otwarte pytania
 
 - Czy routines Claude Code reagują na zdarzenia issues i jakie mają limity?
