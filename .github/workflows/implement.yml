@@ -560,12 +560,15 @@ jobs:
           gh workflow run "$WORKFLOW" --ref "$(gh api "repos/$GH_REPO" --jq .default_branch)" -f stage=queue \
             || echo "::warning::Nie udało się uruchomić kolejki; ruszy przy dziennym przeglądzie."
 
+  # Także po anulowaniu: job, który nie dostał runnera w czasie, GitHub anuluje, a bez komentarza zadanie stało niewidocznie
+  # (lekcja z aplikacji: runda poprawek czekała 15 minut na runner macOS, została anulowana i nikt się nie dowiedział).
   failed:
     needs: [implement, publish]
-    if: failure() || needs.implement.outputs.over_budget == 'true'
+    if: failure() || cancelled() || needs.implement.outputs.over_budget == 'true'
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      pull-requests: write   # komentarz w PR rundy; token workflowu bez tego dostaje 403
       actions: write
     steps:
       - env:
@@ -574,6 +577,8 @@ jobs:
           ISSUE: ${{ inputs.issue }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OVER: ${{ needs.implement.outputs.over_budget }}
+          RESULT: ${{ needs.implement.result }}
+          PR: ${{ inputs.pr }}
           WORKFLOW: ${{ inputs.workflow }}
         run: |
           if [ "$OVER" = true ]; then
@@ -587,6 +592,13 @@ jobs:
           fi
           gh label create blocked --force >/dev/null
           gh issue edit "$ISSUE" --add-label blocked
-          gh issue comment "$ISSUE" --body "Etap implementacji się nie udał (implementer albo publikacja PR). Szczegóły w logu: $RUN"
+          if [ "$RESULT" = cancelled ]; then
+            # Anulowanie to zwykle brak wolnego runnera albo ręczne przerwanie, a nie błąd zadania: wystarczy ponowić przebieg.
+            BODY="Etap implementacji został przerwany, zanim się skończył: GitHub nie przydzielił runnera w czasie albo przebieg anulowano. Zadanie nie jest zepsute. Ponów przebieg (Re-run failed jobs w logu, także z GitHub Mobile). Log: $RUN"
+          else
+            BODY="Etap implementacji się nie udał (implementer albo publikacja PR). Szczegóły w logu: $RUN"
+          fi
+          gh issue comment "$ISSUE" --body "$BODY"
+          if [ -n "$PR" ]; then gh pr comment "$PR" --body "$BODY" || true; fi
           gh workflow run "$WORKFLOW" --ref "$(gh api "repos/$GH_REPO" --jq .default_branch)" -f stage=queue \
             || echo "::warning::Nie udało się uruchomić kolejki; ruszy przy dziennym przeglądzie."
