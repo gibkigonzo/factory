@@ -52,7 +52,8 @@ function fileLengthFinding(path: string, size: FileSize | undefined, config: Fac
   const block = limitFor(path, 'file_lines', config);
   const warn = Math.min(config.gates.file_lines.warn, block);
   const finding = (status: GateFinding['status'], message: string): GateFinding => ({ path, gate: 'file_lines', status, message });
-  if (before !== undefined && before > block) {
+  // Plik, który już przekraczał limit, może zostać, ale nie może rosnąć. Gdy zszedł poniżej limitu, liczy się jak każdy inny.
+  if (before !== undefined && before > block && after > block) {
     if (after > before) return finding('block', `plik urósł z ${before} do ${after} linii; pliki ponad ${block} linii nie mogą rosnąć`);
     return finding('warn', `plik ma ${after} linii, ponad limit ${block}; nie urósł`);
   }

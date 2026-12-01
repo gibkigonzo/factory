@@ -25,6 +25,13 @@ describe('bramka długości pliku', () => {
     assert.equal(fileGate({ before: 600, after: 550 }).status, 'warn');
   });
 
+  it('plik, który zszedł poniżej limitu, liczy się jak każdy inny (lekcja z aplikacji: podział testów dał ostrzeżenie „132 linii, ponad limit 500”)', () => {
+    assert.equal(fileGate({ before: 506, after: 132 }).status, 'pass');
+    assert.deepEqual(fileGate({ before: 600, after: 400 }).findings, [
+      { path: PATH, gate: 'file_lines', status: 'warn', message: 'plik ma 400 linii, ostrzeżenie od 300' },
+    ]);
+  });
+
   it('wyjątek z factory.yml podnosi limit dla ścieżki', () => {
     const withException = configWith(`exceptions:\n  - { path: "${PATH}", gate: file_lines, max: 800, reason: stary moduł }\n`);
     assert.equal(fileGate({ after: 700 }, withException).status, 'warn');
