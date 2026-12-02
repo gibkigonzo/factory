@@ -649,6 +649,24 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash .factory-src/scripts/workflow/limit-pause.sh
 
+  # CI bez runnera: GitHub anuluje job, który nie dostał runnera w czasie, a pętla poprawek i ocena ryzyka wtedy nie ruszają.
+  # Bez komentarza PR stał bez werdyktu (lekcja z aplikacji: CI czekało 15 minut na runner macOS i zostało anulowane).
+  stalled:
+    needs: [guard, ci]
+    if: always() && needs.guard.outputs.ok == 'true' && needs.ci.result == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh pr comment "$PR" --body "CI recenzji zostało przerwane, zanim się skończyło: GitHub nie przydzielił runnera w czasie albo przebieg anulowano. Recenzja i ocena ryzyka nie ruszą same, a PR nie jest zepsuty. Ponów przebieg (Re-run failed jobs w logu, także z GitHub Mobile). Log: $RUN"
+
   loop:
     needs: [guard, ci, panel, reviewer, limit]
     if: >-

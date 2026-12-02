@@ -381,12 +381,24 @@ describe('workflowy fabryki', () => {
 
   it('przerwana implementacja (np. brak runnera) też dostaje komentarz w issue i PR oraz zwalnia kolejkę', () => {
     const job = workflows.implement!.data.jobs.failed as Job & { if?: string };
-    assert.match(String(job.if), /failure\(\) \|\| cancelled\(\)/);
+    // failure() nie widzi anulowanego joba, a cancelled() dotyczy całego przebiegu: warunek sprawdza wyniki jobów wprost.
+    assert.doesNotMatch(String(job.if), /cancelled\(\)/);
+    assert.match(String(job.if), /^always\(\) && /);
+    assert.match(String(job.if), /contains\(fromJSON\('\["failure","cancelled"\]'\), needs\.implement\.result\)/);
+    assert.match(String(job.if), /contains\(fromJSON\('\["failure","cancelled"\]'\), needs\.publish\.result\)/);
     assert.equal(job.permissions?.['pull-requests'], 'write', 'komentarz w PR wymaga prawa zapisu PR');
     const run = String(job.steps?.[0]?.run);
     assert.match(run, /if \[ "\$RESULT" = cancelled \]; then[\s\S]*nie przydzielił runnera/);
     assert.match(run, /if \[ -n "\$PR" \]; then gh pr comment "\$PR" --body "\$BODY"/);
     assert.match(run, /-f stage=queue/);
+  });
+
+  it('przerwane CI recenzji (np. brak runnera) dostaje komentarz w PR, bo pętla i ocena ryzyka wtedy nie ruszają', () => {
+    const job = workflows.review!.data.jobs.stalled as Job & { if?: string; needs?: string[] };
+    assert.deepEqual(job.needs, ['guard', 'ci']);
+    assert.equal(job.if, "always() && needs.guard.outputs.ok == 'true' && needs.ci.result == 'cancelled'");
+    assert.equal(job.permissions?.['pull-requests'], 'write');
+    assert.match(String(job.steps?.[0]?.run), /gh pr comment "\$PR" --body "CI recenzji zostało przerwane[\s\S]*Re-run failed jobs/);
   });
 
   it('pytanie do właściciela: etykieta question przy pytaniu planera i implementera, zdejmowana przy nowym planie i po PR', () => {

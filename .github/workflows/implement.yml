@@ -562,9 +562,13 @@ jobs:
 
   # Także po anulowaniu: job, który nie dostał runnera w czasie, GitHub anuluje, a bez komentarza zadanie stało niewidocznie
   # (lekcja z aplikacji: runda poprawek czekała 15 minut na runner macOS, została anulowana i nikt się nie dowiedział).
+  # Warunek sprawdza wynik jobów wprost: anulowanie jednego joba nie jest dla failure() błędem, a cancelled() mówi tylko
+  # o anulowaniu całego przebiegu (lekcja: pierwsza wersja z failure() || cancelled() pominęła dwa anulowane joby).
   failed:
     needs: [implement, publish]
-    if: failure() || cancelled() || needs.implement.outputs.over_budget == 'true'
+    if: >-
+      always() && (contains(fromJSON('["failure","cancelled"]'), needs.implement.result) ||
+      contains(fromJSON('["failure","cancelled"]'), needs.publish.result) || needs.implement.outputs.over_budget == 'true')
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -577,7 +581,7 @@ jobs:
           ISSUE: ${{ inputs.issue }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OVER: ${{ needs.implement.outputs.over_budget }}
-          RESULT: ${{ needs.implement.result }}
+          RESULT: ${{ (needs.implement.result == 'cancelled' || needs.publish.result == 'cancelled') && 'cancelled' || 'failure' }}
           PR: ${{ inputs.pr }}
           WORKFLOW: ${{ inputs.workflow }}
         run: |
