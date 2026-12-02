@@ -654,7 +654,9 @@ jobs:
   # Jedna automatyczna próba, jak w implementacji; etykieta factory:retry na PR pilnuje, żeby ponowienie się nie zapętliło.
   stalled:
     needs: [guard, ci]
-    if: always() && needs.guard.outputs.ok == 'true' && needs.ci.result == 'cancelled'
+    # Każdy wynik CI poza sukcesem: job bez runnera nie ma w needs wyniku „cancelled” (lekcja: warunek z == 'cancelled'
+    # pominął anulowane CI), a czerwone komendy CI kończą job sukcesem z wynikiem w outputs, więc tu nie trafiają.
+    if: always() && needs.guard.outputs.ok == 'true' && needs.ci.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
