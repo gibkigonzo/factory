@@ -472,7 +472,8 @@ jobs:
             fi
           fi
           # Poprawka po wcześniejszej blokadzie (np. /change) trafiła do PR, więc zadanie nie jest już zablokowane.
-          for name in blocked question; do gh issue edit "$ISSUE" --remove-label "$name" >/dev/null 2>&1 || true; done
+          # factory:retry: etap przeszedł, więc kolejne anulowanie znowu dostanie jedną automatyczną próbę.
+          for name in blocked question factory:retry; do gh issue edit "$ISSUE" --remove-label "$name" >/dev/null 2>&1 || true; done
           gh workflow run "$WORKFLOW" --ref "$DEFAULT" -f stage=review -f pr="$PR"
 
   # Limit subskrypcji Claude: etap czeka na reset zamiast blokady. Zapis jak przy /stop (factory:paused) i issue
@@ -553,6 +554,7 @@ jobs:
           fi
           gh label create blocked --force >/dev/null
           gh issue edit "$ISSUE" --add-label blocked
+          gh issue edit "$ISSUE" --remove-label factory:retry >/dev/null 2>&1 || true
           if [ -n "${QUESTION//[[:space:]]/}" ]; then gh label create question --force >/dev/null; gh issue edit "$ISSUE" --add-label question; fi
           gh issue comment "$ISSUE" --body-file body.md
           if [ -n "$PR" ]; then gh pr comment "$PR" --body-file body.md; fi
@@ -583,6 +585,7 @@ jobs:
           OVER: ${{ needs.implement.outputs.over_budget }}
           RESULT: ${{ (needs.implement.result == 'cancelled' || needs.publish.result == 'cancelled') && 'cancelled' || 'failure' }}
           PR: ${{ inputs.pr }}
+          NOTE: ${{ inputs.note }}
           WORKFLOW: ${{ inputs.workflow }}
         run: |
           if [ "$OVER" = true ]; then
@@ -594,11 +597,29 @@ jobs:
             gh issue comment "$ISSUE" --body "Dzienny limit uruchomień taśmy jest wyczerpany. Zadanie czeka w kolejce i ruszy samo przy dziennym przeglądzie kolejki; GitHub uruchamia go z kilkugodzinnym opóźnieniem. Wcześniej: po północy UTC (1:00 lub 2:00 czasu polskiego) napisz \`/start\` w dowolnym issue. Log: $RUN"
             exit 0
           fi
+          DEFAULT=$(gh api "repos/$GH_REPO" --jq .default_branch)
+          # Jedna automatyczna próba po anulowaniu: to zwykle brak runnera (lekcja z aplikacji: na macOS działa jeden job
+          # naraz, a czekający dłużej niż 15 minut GitHub anuluje). Etykieta factory:retry pilnuje, żeby ponowienie się
+          # nie zapętliło; zdejmuje ją udana publikacja albo blokada implementera.
+          RETRIED=$(gh issue view "$ISSUE" --json labels --jq 'any(.labels[]; .name == "factory:retry")')
+          if [ "$RESULT" = cancelled ] && [ "$RETRIED" != true ]; then
+            gh label create factory:retry --force --description 'Etap ponowiony automatycznie po anulowaniu' >/dev/null
+            gh issue edit "$ISSUE" --add-label factory:retry
+            ARGS=(-f stage=implement -f issue="$ISSUE")
+            if [ -n "$PR" ]; then ARGS+=(-f pr="$PR"); fi
+            if [ -n "$NOTE" ]; then ARGS+=(-f note="$NOTE"); fi
+            gh workflow run "$WORKFLOW" --ref "$DEFAULT" "${ARGS[@]}"
+            BODY="Etap implementacji został przerwany, zanim się skończył: GitHub nie przydzielił runnera w czasie. Ponawiam go raz automatycznie. Log: $RUN"
+            gh issue comment "$ISSUE" --body "$BODY"
+            if [ -n "$PR" ]; then gh pr comment "$PR" --body "$BODY" || true; fi
+            exit 0
+          fi
+          gh issue edit "$ISSUE" --remove-label factory:retry >/dev/null 2>&1 || true
           gh label create blocked --force >/dev/null
           gh issue edit "$ISSUE" --add-label blocked
           if [ "$RESULT" = cancelled ]; then
             # Anulowanie to zwykle brak wolnego runnera albo ręczne przerwanie, a nie błąd zadania: wystarczy ponowić przebieg.
-            BODY="Etap implementacji został przerwany, zanim się skończył: GitHub nie przydzielił runnera w czasie albo przebieg anulowano. Zadanie nie jest zepsute. Ponów przebieg (Re-run failed jobs w logu, także z GitHub Mobile). Log: $RUN"
+            BODY="Etap implementacji został przerwany drugi raz z rzędu: GitHub nie przydzielił runnera w czasie albo przebieg anulowano. Zadanie nie jest zepsute. Ponów przebieg (Re-run failed jobs w logu, także z GitHub Mobile). Log: $RUN"
           else
             BODY="Etap implementacji się nie udał (implementer albo publikacja PR). Szczegóły w logu: $RUN"
           fi

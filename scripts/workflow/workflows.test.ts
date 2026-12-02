@@ -232,8 +232,8 @@ describe('workflowy fabryki', () => {
 
   it('poprawka w PR zdejmuje z issue etykietę blocked po wcześniejszej blokadzie', () => {
     const run = (workflows.implement!.data.jobs.publish!.steps ?? []).find((step) => step.run?.includes('pr-body'))!.run!;
-    assert.match(run, /for name in blocked question; do gh issue edit "\$ISSUE" --remove-label "\$name"/);
-    assert.ok(run.indexOf('for name in blocked question') > run.indexOf('gh pr edit "$PR" --body-file'), 'dopiero po publikacji poprawki');
+    assert.match(run, /for name in blocked question factory:retry; do gh issue edit "\$ISSUE" --remove-label "\$name"/);
+    assert.ok(run.indexOf('for name in blocked question factory:retry') > run.indexOf('gh pr edit "$PR" --body-file'), 'dopiero po publikacji poprawki');
   });
 
   it('komendy bez rozróżniania wielkości liter, z odpowiedzią na nieznaną; /start bez zatrzymania sprawdza kolejkę', () => {
@@ -393,12 +393,28 @@ describe('workflowy fabryki', () => {
     assert.match(run, /-f stage=queue/);
   });
 
+  it('anulowana implementacja dostaje jedną automatyczną próbę z tymi samymi wejściami, pilnowaną etykietą factory:retry', () => {
+    const implement = workflows.implement!;
+    const run = String((implement.data.jobs.failed as Job).steps?.[0]?.run);
+    assert.match(run, /RETRIED=\$\(gh issue view "\$ISSUE" --json labels --jq 'any\(\.labels\[\]; \.name == "factory:retry"\)'\)/);
+    assert.match(run, /if \[ "\$RESULT" = cancelled \] && \[ "\$RETRIED" != true \]; then\n\s*gh label create factory:retry[\s\S]*?ARGS\+=\(-f note="\$NOTE"\)[\s\S]*?gh workflow run "\$WORKFLOW" --ref "\$DEFAULT" "\$\{ARGS\[@\]\}"[\s\S]*?exit 0\n\s*fi/);
+    assert.match(run, /exit 0\n\s*fi\n\s*gh issue edit "\$ISSUE" --remove-label factory:retry/, 'druga próba: etykieta znika, a zadanie dostaje blokadę');
+    assert.ok(run.indexOf('factory:retry') < run.indexOf('--add-label blocked'), 'ponowienie przed blokadą');
+    assert.match(implement.text, /for name in blocked question factory:retry; do gh issue edit "\$ISSUE" --remove-label/, 'udana publikacja zdejmuje znacznik');
+    const blocked = String((implement.data.jobs.blocked as Job).steps?.map((s) => s.run ?? '').join('\n'));
+    assert.match(blocked, /--remove-label factory:retry/, 'blokada implementera zdejmuje znacznik');
+  });
+
   it('przerwane CI recenzji (np. brak runnera) dostaje komentarz w PR, bo pętla i ocena ryzyka wtedy nie ruszają', () => {
     const job = workflows.review!.data.jobs.stalled as Job & { if?: string; needs?: string[] };
     assert.deepEqual(job.needs, ['guard', 'ci']);
     assert.equal(job.if, "always() && needs.guard.outputs.ok == 'true' && needs.ci.result == 'cancelled'");
     assert.equal(job.permissions?.['pull-requests'], 'write');
-    assert.match(String(job.steps?.[0]?.run), /gh pr comment "\$PR" --body "CI recenzji zostało przerwane[\s\S]*Re-run failed jobs/);
+    const run = String(job.steps?.[0]?.run);
+    assert.match(run, /gh pr comment "\$PR" --body "CI recenzji zostało przerwane[\s\S]*Re-run failed jobs/);
+    assert.match(run, /!= true \]; then\n\s*gh label create factory:retry[\s\S]*?gh pr edit "\$PR" --add-label factory:retry\n\s*gh workflow run "\$WORKFLOW" [^\n]*-f stage=review -f pr="\$PR"[\s\S]*?exit 0/);
+    assert.equal(job.permissions?.actions, 'write', 'ponowienie recenzji wymaga dispatch');
+    assert.match(workflows.review!.text, /gh pr edit "\$PR" --remove-label factory:retry >\/dev\/null 2>&1 \|\| true\n\s*DECISION=/, 'CI przeszło: znacznik znika');
   });
 
   it('pytanie do właściciela: etykieta question przy pytaniu planera i implementera, zdejmowana przy nowym planie i po PR', () => {

@@ -73,6 +73,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 - `runs-on` jest ustawieniem: VPS właściciela podłączymy później jako self-hosted runner, tylko dla repo prywatnych.
 - Kod projektu buduje `runs_on` (implementer i CI), a planer, recenzenci i oceniacz ryzyka mogą działać na `agents_runs_on`. Aplikacja na macOS buduje się na runnerze macOS, który ma też Android SDK, a agenci zostają na Linuksie (15 listopada).
 - Ruleset na `main` w repo prywatnym wymaga GitHub Pro; decyzja przed Etapem 1.
+- Etap anulowany przez GitHub, zwykle bez runnera, taśma ponawia raz sama, a przy drugim anulowaniu zgłasza blokadę w issue i PR (2 grudnia 2026). Lekcja z aplikacji: na macOS działa jeden job naraz, a czekający dłużej niż 15 minut GitHub anuluje, więc przy kilku zadaniach naraz drugie przepadało bez śladu. Warunek sprawdza wyniki jobów wprost, bo `failure()` nie widzi anulowanego joba, a `cancelled()` mówi tylko o anulowaniu całego przebiegu.
 - Artefakty żyją 1 dzień (29 listopada 2026), bo przekazują dane tylko między jobami jednego przebiegu. Lekcja z pilota: zrzuty z domyślnych 90 dni retencji zapełniły limit miejsca konta na artefakty (ok. 1 GB) i dzienny przebieg padł.
 
 ### Tryb cienia (7 listopada 2026)
