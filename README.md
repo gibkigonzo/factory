@@ -50,6 +50,7 @@ Potrzebujesz repo projektu na GitHubie (w prywatnym taśma zużywa minuty Action
 | `question` | razem z `blocked`: pytanie z opcjami i rekomendacją; odpowiadasz komendą `/plan` (w PR: `/change`) |
 | `split` | planer podzielił zadanie na mniejsze issue |
 | `factory:paused` | taśma stoi, a etap czeka na wznowienie (też w PR) |
+| `factory:retry` | etap anulowany bez runnera został raz ponowiony automatycznie (implementacja w issue, recenzja w PR); znika, gdy etap przejdzie |
 | `factory:stopped` | issue zatrzymania taśmy: otwarte, dopóki taśma stoi |
 
 W PR: `risk:low` albo `risk:high`, `factory:round-N` (runda poprawek), `factory:change-N` (runda po Twoim `/change`) i `factory:conflict-N` (runda rozwiązania konfliktu).

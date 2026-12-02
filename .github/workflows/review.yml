@@ -651,21 +651,33 @@ jobs:
 
   # CI bez runnera: GitHub anuluje job, który nie dostał runnera w czasie, a pętla poprawek i ocena ryzyka wtedy nie ruszają.
   # Bez komentarza PR stał bez werdyktu (lekcja z aplikacji: CI czekało 15 minut na runner macOS i zostało anulowane).
+  # Jedna automatyczna próba, jak w implementacji; etykieta factory:retry na PR pilnuje, żeby ponowienie się nie zapętliło.
   stalled:
     needs: [guard, ci]
     if: always() && needs.guard.outputs.ok == 'true' && needs.ci.result == 'cancelled'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      issues: write
       pull-requests: write
+      actions: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ inputs.pr }}
+          WORKFLOW: ${{ inputs.workflow }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh pr comment "$PR" --body "CI recenzji zostało przerwane, zanim się skończyło: GitHub nie przydzielił runnera w czasie albo przebieg anulowano. Recenzja i ocena ryzyka nie ruszą same, a PR nie jest zepsuty. Ponów przebieg (Re-run failed jobs w logu, także z GitHub Mobile). Log: $RUN"
+          if [ "$(gh pr view "$PR" --json labels --jq 'any(.labels[]; .name == "factory:retry")')" != true ]; then
+            gh label create factory:retry --force --description 'Etap ponowiony automatycznie po anulowaniu' >/dev/null
+            gh pr edit "$PR" --add-label factory:retry
+            gh workflow run "$WORKFLOW" --ref "$(gh api "repos/$GH_REPO" --jq .default_branch)" -f stage=review -f pr="$PR"
+            gh pr comment "$PR" --body "CI recenzji zostało przerwane, zanim się skończyło: GitHub nie przydzielił runnera w czasie. Ponawiam recenzję raz automatycznie. Log: $RUN"
+            exit 0
+          fi
+          gh pr edit "$PR" --remove-label factory:retry || true
+          gh pr comment "$PR" --body "CI recenzji zostało przerwane drugi raz z rzędu: GitHub nie przydzielił runnera w czasie albo przebieg anulowano. Recenzja i ocena ryzyka nie ruszą same, a PR nie jest zepsuty. Ponów przebieg (Re-run failed jobs w logu, także z GitHub Mobile). Log: $RUN"
 
   loop:
     needs: [guard, ci, panel, reviewer, limit]
@@ -726,6 +738,8 @@ jobs:
           AUTO: ${{ needs.ci.outputs.auto }}
           WORKFLOW: ${{ inputs.workflow }}
         run: |
+          # CI przeszło, więc kolejne anulowanie znowu dostanie jedną automatyczną próbę.
+          gh pr edit "$PR" --remove-label factory:retry >/dev/null 2>&1 || true
           DECISION=$(node "$F/scripts/workflow/cli.ts" loop --work "$W" --config "$W/config.json" --round "${AUTO:-0}" --usage "$W/usage" --out "$W/round.md")
           echo "Pętla poprawek: $(jq -r .reason <<<"$DECISION")" >> "$GITHUB_STEP_SUMMARY"
           if [ "$(jq -r .retry <<<"$DECISION")" != true ] || [ "$(gh pr view "$PR" --json state --jq .state)" != OPEN ]; then
