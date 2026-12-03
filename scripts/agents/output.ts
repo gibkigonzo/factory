@@ -15,9 +15,16 @@ const text: Spec = { kind: 'string' };
 const texts: Spec = { kind: 'list', item: text };
 const count: Spec = { kind: 'integer', min: 0 };
 
+
+/**
+ * Kryterium z dowodem. W planie ma też przypadki testowe (sytuacja → oczekiwany wynik), które implementer zamienia w
+ * testy, a recenzent testów rozlicza; implementer może je przepisać. Rozpisanie kryterium na przypadki wyciąga
+ * niejasność specu przed kodem, a nie w trzeciej rundzie poprawek (lekcja z aplikacji: „6 px od każdej krawędzi”
+ * nie dało się spełnić przy przyciskach 8 px od siebie).
+ */
 const CRITERION: Spec = {
   kind: 'object',
-  fields: { criterion: text, evidence: text },
+  fields: { criterion: text, evidence: text, cases: texts },
   required: ['criterion', 'evidence'],
 };
 
@@ -184,6 +191,13 @@ function semanticProblems(kind: OutputKind, value: Record<string, unknown>): Iss
     }
     if (value.decision === 'planned' && length('questions') > 0) {
       return [{ path: 'questions', message: 'plan z decyzją planned nie może mieć otwartych pytań' }];
+    }
+    if (value.decision === 'planned') {
+      const acceptance = (value.acceptance as { cases?: unknown[] }[] | undefined) ?? [];
+      const missing = acceptance.findIndex((a) => !Array.isArray(a.cases) || a.cases.length === 0);
+      if (missing >= 0) {
+        return [{ path: `acceptance[${missing}].cases`, message: 'każde kryterium planu wymaga co najmniej jednego przypadku testowego' }];
+      }
     }
     // Lekcja z aplikacji: planer wybrał starszą wersję skrzyni bez magazynu dla Androida, a plan nie mówił dlaczego.
     if (value.decision === 'planned' && length('dependencies') > 0 && length('decisions') === 0) {

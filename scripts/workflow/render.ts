@@ -59,6 +59,7 @@ interface Plan {
   expected_level: string;
   size: { lines: number; files: number };
   decisions?: { choice: string; reason: string; rejected?: string[] }[];
+  acceptance?: { criterion: string; cases?: string[] }[];
   replies?: { remark: string; reply: string }[];
   questions?: Question[];
   sub_issues?: { title: string }[];
@@ -98,6 +99,17 @@ function decisionLines(plan: Plan): string[] {
   ];
 }
 
+/** Przypadki testowe kryteriów, zwinięte: właściciel widzi je przed kodem, a na telefonie nie zajmują ekranu. */
+function caseLines(plan: Plan): string[] {
+  const withCases = (plan.acceptance ?? []).filter((a) => a.cases?.length);
+  if (withCases.length === 0) return [];
+  const count = withCases.reduce((sum, a) => sum + a.cases!.length, 0);
+  const lines = [`<details><summary>Przypadki testowe (${count})</summary>`, ''];
+  for (const a of withCases) lines.push(`- ${oneLine(a.criterion)}`, ...a.cases!.map((c) => `  - ${oneLine(c)}`));
+  lines.push('', '</details>');
+  return lines;
+}
+
 function replyLines(plan: Plan): string[] {
   if (!plan.replies?.length) return [];
   return ['**Odpowiedzi na Twoje uwagi:**', ...plan.replies.map((r) => `- _„${oneLine(r.remark)}”_ → ${oneLine(r.reply)}`)];
@@ -131,6 +143,8 @@ export function planComment(
   if (decisions.length) lines.push('', ...decisions);
   if (plan.questions?.length) lines.push('', ...questionLines(plan.questions, '/plan'));
   if (plan.sub_issues?.length) lines.push('', '**Proponowany podział:**', ...plan.sub_issues.map((s) => `- ${s.title}`));
+  const cases = caseLines(plan);
+  if (cases.length) lines.push('', ...cases);
   if (plan.details) lines.push('', plan.details.trim());
   if (note) lines.push('', `_${note}_`);
   // Okno na dyskusję o planie jest wtedy, gdy plan czeka; plan, który od razu idzie do implementera, poprawia /change w PR.

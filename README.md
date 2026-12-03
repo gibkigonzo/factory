@@ -7,7 +7,7 @@ Fabryka do wytwarzania oprogramowania, oparta na Claude Code i GitHub Actions. Z
 ## Co potrafi
 
 - **Spec z rozmowy, także z telefonu.** Skill `spec-writer` zapisuje pomysł jako notatkę albo dopytuje w krótkich rundach i zakłada issue z kryteriami akceptacji, które da się sprawdzić maszynowo. Z wielu notatek naraz robi paczkę speców, sprawdzoną pod kątem sprzeczności i zależności.
-- **Plan i implementacja.** Planer rozpisuje zmianę i uzasadnia decyzje, a gdy wybór należy do Ciebie, pyta w issue z opcjami i rekomendacją. Implementer pisze kod i testy w PR albo zgłasza blokadę zamiast połowicznej zmiany.
+- **Plan i implementacja.** Planer rozpisuje zmianę, a każde kryterium na przypadki testowe, i uzasadnia decyzje. Gdy wybór należy do Ciebie, pyta w issue z opcjami i rekomendacją. Implementer zaczyna od testów przypadków i oddaje PR albo zgłasza blokadę zamiast połowicznej zmiany.
 - **Recenzja i pętla poprawek.** CI uruchamia komendy projektu, a panel perspektyw (poprawność, testy, bezpieczeństwo, utrzymanie, zgodność ze specem i dodatkowe, np. wygląd) ocenia PR. Uwagi wracają do implementera, do 3 rund.
 - **Ocena ryzyka.** Deterministyczne reguły i ocena modelu, która może poziom tylko podnieść. Wynik: **Low** (fabryka scala sama) albo **High** (decydujesz Ty), z raportem czytelnym na telefonie.
 - **Tryb cienia i dziennik.** Werdykt fabryki oceniasz 👍 albo 👎, a dziennik pokazuje zgodność, rundy, czas i koszt.
@@ -236,7 +236,7 @@ Agenci zwracają JSON, a etykiety, komentarze i commity robią workflowy po spra
 
 ### Spec z telefonu
 
-Spec-writer najpierw pyta „notatka czy spec?”. Spec powstaje w rundach, najwyżej 5 pytań w wiadomości, i ma sekcje: Cel, Scenariusz, Kryteria akceptacji, Poza zakresem, Założenia, Ryzyko produktowe, Projekt i opcjonalnie „Zależy od” (szablon w [`skills/spec-writer/SKILL.md`](skills/spec-writer/SKILL.md)). Issue powstaje bez `ready`; dodajesz ją Ty. W sesji backlogu spec-writer przechodzi wiele notatek naraz, a paczkę uruchamia jedna zgoda.
+Spec-writer najpierw pyta „notatka czy spec?”. Spec powstaje w rundach, najwyżej 5 pytań w wiadomości, i ma sekcje: Cel, Scenariusz, Kryteria akceptacji, Poza zakresem, Założenia, Ryzyko produktowe, Projekt i opcjonalnie „Zależy od” (szablon w [`skills/spec-writer/SKILL.md`](skills/spec-writer/SKILL.md)). Issue powstaje bez `ready`; dodajesz ją Ty. W sesji backlogu spec-writer przechodzi wiele notatek naraz, ustala z Tobą wspólny model danych paczki, a paczkę uruchamia jedna zgoda.
 
 Skill i reguły dostaje sesja Claude Code w repo projektu z hooka startu: pobiera je z fabryki w wersji z workflowu projektu, bez kopii w repo. Opcjonalnie `npm run skill:zip` tworzy skill do zwykłego czatu w claude.ai.
 

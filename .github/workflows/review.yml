@@ -272,6 +272,10 @@ jobs:
             | node "$F/scripts/workflow/cli.ts" find-implementation --pr "$PR" > "$W/implementation.json"
           ISSUE=$(jq -r .issue "$W/implementation.json")
           gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$W/spec.md"
+          # Plan z przypadkami testowymi dla każdego kryterium: recenzent testów sprawdza, czy każdy przypadek ma test.
+          # Zadanie sprzed tej zmiany może nie mieć planu z przypadkami; wtedy pliku nie ma, a recenzja idzie dalej.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" | jq -s add \
+            | node "$F/scripts/workflow/cli.ts" find-plan --issue "$ISSUE" > "$W/plan.json" 2>/dev/null || rm -f "$W/plan.json"
           # Polecenia właściciela i kont zaufanych dostaje każdy recenzent: /change z PR i /plan z issue, od najstarszego.
           # To decyzje ważniejsze od zakresu specu. Lekcja z pilota: recenzent specu zgłosił jako „spoza specu” zmianę,
           # o którą prosił właściciel.
