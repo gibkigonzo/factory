@@ -33,6 +33,7 @@ on:
     types: [closed]   # dziennik i kolejka; kodu z PR nie pobierają
   schedule:
     - cron: '17 4 * * *'   # dziennik i kolejka raz dziennie, bo reakcje 👍/👎 nie uruchamiają workflowów
+    - cron: '47 * * * *'   # budzik: po resecie limitu subskrypcji taśma wznawia się sama (sprawdzenie trwa kilka sekund)
   workflow_dispatch:
     inputs:
       stage:

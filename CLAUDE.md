@@ -151,6 +151,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 
 - `/stop <powód>` zatrzymuje taśmę jak linka bezpieczeństwa: plan, implementacja, recenzja i kolejka czekają (`factory:paused`), a `/start` je wznawia. Dziennik i komendy działają zawsze.
 - Limit subskrypcji zatrzymuje taśmę sam: etap czeka zamiast kończyć się blokadą, issue podaje godzinę resetu, a pierwsze zdarzenie po niej wznawia etapy. Lekcja z pilota: runda poprawek trafiła na limit 5 h i skończyła się blokadą.
+- Budzik co godzinę (3 grudnia 2026): drugi cron projektu (`47 * * * *`) uruchamia tylko job `line`, który po resecie limitu wznawia taśmę; dziennik i kolejkę dalej uruchamia dzienny przegląd. Lekcja z aplikacji: po resecie żadne zdarzenie nie przyszło i taśma stała 8 h. Odrzucone: job śpiący do resetu (do 5 h minut runnera na każdy limit, a limit dłuższy niż 6 h przerasta czas joba).
 - Agenci zgłaszają problemy taśmy (narzędzia i komendy, nie zadanie) w `line_problem`. Dziennik je zbiera, a decyzja o `/stop` należy do właściciela. Lekcja z pilota: szum ostrzeżenia `vue-tsc` przy kodzie 0 implementer czterokrotnie opisał w założeniach jako błąd.
 
 ### Zrzuty ekranu (10 i 12 listopada 2026)

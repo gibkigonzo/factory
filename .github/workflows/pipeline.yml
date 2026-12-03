@@ -6,6 +6,9 @@
 # Zatrzymanie taśmy: komenda /stop otwiera issue z etykietą factory:stopped. Wtedy plan, implementacja, recenzja
 # i kolejka nie ruszają, a job pause zapisuje, co miało ruszyć. /start zamyka issue i wznawia zapisane wywołania.
 # Dziennik i komendy działają zawsze.
+# Harmonogram: cron z godziną (np. '17 4 * * *') to dzienny przegląd (dziennik i kolejka). Cron co godzinę
+# (z samymi gwiazdkami poza minutą, np. '47 * * * *') to budzik: tylko job line, który po resecie limitu
+# subskrypcji wznawia taśmę bez czekania na zdarzenie. Lekcja z aplikacji: taśma stała 8 h po resecie limitu.
 name: factory-pipeline
 
 on:
@@ -78,13 +81,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           WORKFLOW: ${{ inputs.workflow }}
+          HOURLY: ${{ github.event_name == 'schedule' && endsWith(github.event.schedule, ' * * * *') }}
         run: |
           STATE=$(node .factory-src/scripts/workflow/limit-cli.ts line-state --issues "$RUNNER_TEMP/stops.json")
           STOPPED=$(sed -n 's/^stopped=//p' <<<"$STATE"); ISSUE=$(sed -n 's/^issue=//p' <<<"$STATE")
           EXPIRED=$(sed -n 's/^expired=//p' <<<"$STATE")
           if [ "$STOPPED" = false ] && [ -n "$EXPIRED" ]; then
-            # Dzienny przegląd sam uruchamia kolejkę, więc wznowienie jej nie dubluje.
-            QUEUE=$([ "$GITHUB_EVENT_NAME" = schedule ] && echo false || echo true)
+            # Dzienny przegląd sam uruchamia kolejkę, więc wznowienie jej nie dubluje; budzik co godzinę jej nie uruchamia.
+            QUEUE=$([ "$GITHUB_EVENT_NAME" = schedule ] && [ "$HOURLY" != true ] && echo false || echo true)
             RESUMED=$(MESSAGE="Limit subskrypcji odnowiony; taśma wznowiona automatycznie." QUEUE="$QUEUE" \
               bash .factory-src/scripts/workflow/resume.sh $EXPIRED)
             echo "::notice::Limit subskrypcji odnowiony; wznowione etapy: $RESUMED."
@@ -220,7 +224,7 @@ jobs:
     if: >-
       !cancelled() && (
         needs.merge.result == 'success' ||
-        github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' && !endsWith(github.event.schedule, ' * * * *')) ||
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'journal') ||
         (github.event_name == 'pull_request_target' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
@@ -238,7 +242,7 @@ jobs:
     needs: line
     if: >-
       needs.line.outputs.stopped == 'false' && (
-        github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' && !endsWith(github.event.schedule, ' * * * *')) ||
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'queue') ||
         (github.event_name == 'pull_request_target' &&
           github.event.pull_request.head.repo.full_name == github.repository &&

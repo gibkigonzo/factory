@@ -89,7 +89,7 @@ export function limitStopBody(until: string, stage: string, target: string): str
   return [
     `Limit subskrypcji Claude wyczerpany w etapie „${stage}” (#${target}). Taśma wstrzymuje nowe etapy do ${hhmm(until)} (${day(until)}).`,
     '',
-    'Po tej godzinie pierwsze zdarzenie taśmy (komentarz z komendą, etykieta `ready`, PR fabryki albo dzienny przegląd) zamknie to issue i wznowi wstrzymane etapy. Wcześniej: `/start` w dowolnym issue albo PR.',
+    'Po tej godzinie cogodzinny budzik taśmy albo pierwsze zdarzenie (komentarz z komendą, etykieta `ready`, PR fabryki, dzienny przegląd) zamknie to issue i wznowi wstrzymane etapy. Wcześniej: `/start` w dowolnym issue albo PR.',
     '',
     `<!-- factory:stop ${data} -->`,
     '',
