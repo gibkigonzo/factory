@@ -2,6 +2,8 @@
 # w projekcie. Etapy rozdziela dyrygent fabryki (pipeline.yml), więc zmiany taśmy działają bez kopiowania.
 # Plik zmieniasz tylko przy zmianie wersji fabryki (uses i factory_ref) albo ustawień niżej.
 # Wymaga sekretu CLAUDE_CODE_OAUTH_TOKEN (Settings → Secrets and variables → Actions).
+# W repo publicznym wymaga też polityki Settings → Actions → Policies, która zezwala temu plikowi na pull_request_target
+# (i pozostałe zdarzenia z sekcji on); bez niej GitHub blokuje przebieg po zamknięciu PR (startup_failure).
 # W .gitignore projektu dopisz .factory/: taśma trzyma tam pliki robocze, których linter projektu nie może sprawdzać.
 #
 # Przebieg: etykieta `ready` na issue → plan → implementacja (PR z gałęzi factory/*) → recenzja → ocena ryzyka

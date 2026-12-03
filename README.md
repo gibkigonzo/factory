@@ -25,7 +25,7 @@ Fabryka do wytwarzania oprogramowania, oparta na Claude Code i GitHub Actions. Z
 Potrzebujesz repo projektu na GitHubie (w prywatnym taśma zużywa minuty Actions), subskrypcji Claude Pro albo Max, raz komputera z Claude Code do wygenerowania tokenu, a na co dzień telefonu z aplikacją Claude i GitHub Mobile.
 
 1. **Token.** Na komputerze `claude setup-token`, potem w repo projektu: Settings → Secrets and variables → Actions → sekret `CLAUDE_CODE_OAUTH_TOKEN`.
-2. **Ustawienia repo.** Settings → Actions → General → Workflow permissions: zaznacz „Allow GitHub Actions to create and approve pull requests”.
+2. **Ustawienia repo.** Settings → Actions → General → Workflow permissions: zaznacz „Allow GitHub Actions to create and approve pull requests”. W repo publicznym dodaj też politykę w Settings → Actions → Policies dla `.github/workflows/factory.yml`: w „Restrict events” zezwól na `issues`, `issue_comment`, `pull_request_target`, `schedule` i `workflow_dispatch`, a „Restrict actors” zostaw wyłączone. Bez niej GitHub blokuje `pull_request_target`, więc dziennik, kolejka i przegląd architektury nie ruszają po zamknięciu PR.
 3. **Kontrakt.** Skopiuj [`templates/factory.yml`](templates/factory.yml) do korzenia repo i ustaw presety, komendy CI, strefy i instalację pakietów ([pola](#kontrakt-projektu-factoryyml)). Sprawdź go w klonie fabryki (Node 22.18+): `npm ci && npm run validate -- ścieżka/do/factory.yml`.
 4. **Konwencje.** Zapisz w `CLAUDE.md` projektu styl kodu, nazwy i wspólne elementy. Czytają je planer, implementer i recenzenci.
 5. **Workflow.** Skopiuj [`templates/workflows/factory.yml`](templates/workflows/factory.yml) do `.github/workflows/factory.yml` i dopisz `.factory/` do `.gitignore` (pliki robocze taśmy).
