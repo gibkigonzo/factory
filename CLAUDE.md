@@ -88,7 +88,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 
 ### Spec (7, 11 i 12 listopada 2026)
 
-- Spec powstaje w sesji Claude Code na repo projektu (z telefonu: zakładka Code). Projekt trzyma kopię skilla i regułę z `templates/claude/CLAUDE.md`; bez reguły sesja od razu implementuje. ZIP do zwykłego czatu (`npm run skill:zip`) to opcja.
+- Spec powstaje w sesji Claude Code na repo projektu (z telefonu: zakładka Code). Skill i regułę z `templates/claude/CLAUDE.md` sesja dostaje z hooka startu; bez reguły sesja od razu implementuje. ZIP do zwykłego czatu (`npm run skill:zip`) to opcja.
 - Spec-writer najpierw pyta „notatka czy spec?”. Notatka to issue z etykietą `idea`. Spec trafia do issue bez `ready`, a `ready` spec-writer dodaje dopiero na zgodę właściciela. Każde issue ma blok „Wiadomość właściciela” z oryginałem; spec ma pierwszeństwo.
 - Pytania w rundach: najwyżej 5 w wiadomości, kolejna runda tylko o to, co otworzyły odpowiedzi. Po 3 rundach z otwartymi decyzjami spec-writer proponuje podział.
 - Taśma planuje tylko issue ze specem (sekcje w `SPEC_SECTIONS`). `/split` na notatce działa, a na zadaniu w toku odpowiada „za późno”. Issue zakłada konto właściciela, więc strażnik taśmy je przepuszcza.
