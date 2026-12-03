@@ -257,7 +257,7 @@ Własną perspektywę dodajesz plikiem `.factory/perspectives/<nazwa>.md` z kryt
 
 Projekt wywołuje tylko dyrygenta `pipeline.yml`, a ten etapy z tego repo w tej samej wersji: plan, implementację, recenzję, ocenę ryzyka, dziennik, kolejkę, komendy i przegląd architektury. Uprawnienia przyznane przez projekt są sufitem; każdy job bierze z nich tylko swoje minimum.
 
-Wejścia szablonu: `factory_ref` (wersja skryptów), `runs_on` (runner implementera i CI, np. `macos-latest` dla aplikacji na macOS i Androida), `agents_runs_on` (runner agentów, którzy kodu nie budują), `trusted` (zaufane konta) i `max_parallel` (recenzenci naraz).
+Wejścia szablonu: `factory_ref` (wersja skryptów), `runs_on` (runner implementera i CI; aplikacja Tauri na macOS i Androida też buduje się na `ubuntu-latest`, bo runner macOS GitHub często nie przydziela w 15 minut, a `.dmg` robi workflow wydania), `agents_runs_on` (runner agentów, którzy kodu nie budują), `trusted` (zaufane konta) i `max_parallel` (recenzenci naraz).
 
 - Joby z Claude mają tylko prawo odczytu i repo bez poświadczeń git. Zapisy robią osobne joby bez Claude, na sprawdzonym wyjściu.
 - Na taśmę wchodzą tylko zdarzenia od właściciela, zaufanych kont i workflowów fabryki.
