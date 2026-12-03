@@ -499,8 +499,23 @@ describe('workflowy fabryki', () => {
     const run = line.steps!.find((step) => step.run?.includes('line-state'))!.run!;
     assert.match(run, /limit-cli\.ts line-state --issues/);
     assert.match(run, /if \[ "\$STOPPED" = false \] && \[ -n "\$EXPIRED" \]; then[\s\S]*resume\.sh \$EXPIRED/);
-    assert.match(run, /QUEUE=\$\(\[ "\$GITHUB_EVENT_NAME" = schedule \] && echo false \|\| echo true\)/);
+    assert.match(run, /QUEUE=\$\(\[ "\$GITHUB_EVENT_NAME" = schedule \] && \[ "\$HOURLY" != true \] && echo false \|\| echo true\)/);
     assert.equal(line.permissions?.actions, 'write');
+  });
+
+  it('budzik co godzinę wznawia taśmę po limicie, a dziennik i kolejkę uruchamia tylko dzienny przegląd', () => {
+    const hourly = "endsWith(github.event.schedule, ' * * * *')";
+    const line = workflows.pipeline!.data.jobs.line as { if?: string; steps?: Step[] };
+    assert.match(String(line.if), /github\.event_name == 'schedule'/, 'budzik uruchamia job line');
+    const step = line.steps!.find((s) => s.run?.includes('line-state')) as Step & { env?: Record<string, string> };
+    assert.equal(step.env?.HOURLY, `\${{ github.event_name == 'schedule' && ${hourly} }}`);
+    for (const job of ['journal', 'queue']) {
+      const cond = String((workflows.pipeline!.data.jobs[job] as { if?: string }).if);
+      assert.ok(cond.includes(`(github.event_name == 'schedule' && !${hourly})`), `${job}: tylko dzienny przegląd`);
+    }
+    const crons = read(join(ROOT, 'templates/workflows/factory.yml'));
+    assert.match(crons, /- cron: '\d+ \d+ \* \* \*'/, 'wzorzec: dzienny przegląd');
+    assert.match(crons, /- cron: '\d+ \* \* \* \*'/, 'wzorzec: budzik co godzinę');
   });
 
   it('ocena ryzyka liczy diff od punktu rozgałęzienia zapisanego w recenzji, także gdy PR scalono w trakcie', () => {
