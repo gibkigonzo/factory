@@ -564,13 +564,15 @@ jobs:
 
   # Także po anulowaniu: job, który nie dostał runnera w czasie, GitHub anuluje, a bez komentarza zadanie stało niewidocznie
   # (lekcja z aplikacji: runda poprawek czekała 15 minut na runner macOS, została anulowana i nikt się nie dowiedział).
-  # Warunek sprawdza wynik jobów wprost: anulowanie jednego joba nie jest dla failure() błędem, a cancelled() mówi tylko
-  # o anulowaniu całego przebiegu (lekcja: pierwsza wersja z failure() || cancelled() pominęła dwa anulowane joby).
+  # Warunek nie zgaduje wyniku anulowanego joba: implementer po przejściu strażnika ma skończyć się sukcesem, a każdy
+  # inny wynik to błąd albo przerwanie. Lekcje: failure() i cancelled() nie widzą joba, który nie dostał runnera, a
+  # warunek z needs.<job>.result == 'cancelled' też go pominął, więc GitHub nie zgłasza tu „cancelled”.
   failed:
-    needs: [implement, publish]
+    needs: [guard, implement, publish]
     if: >-
-      always() && (contains(fromJSON('["failure","cancelled"]'), needs.implement.result) ||
-      contains(fromJSON('["failure","cancelled"]'), needs.publish.result) || needs.implement.outputs.over_budget == 'true')
+      always() && needs.guard.outputs.ok == 'true' &&
+      (needs.implement.result != 'success' || contains(fromJSON('["failure","cancelled"]'), needs.publish.result) ||
+      needs.implement.outputs.over_budget == 'true')
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -583,7 +585,7 @@ jobs:
           ISSUE: ${{ inputs.issue }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           OVER: ${{ needs.implement.outputs.over_budget }}
-          RESULT: ${{ (needs.implement.result == 'cancelled' || needs.publish.result == 'cancelled') && 'cancelled' || 'failure' }}
+          RESULT: ${{ (needs.implement.result == 'failure' || needs.publish.result == 'failure') && 'failure' || 'cancelled' }}
           PR: ${{ inputs.pr }}
           NOTE: ${{ inputs.note }}
           WORKFLOW: ${{ inputs.workflow }}
