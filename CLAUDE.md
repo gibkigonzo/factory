@@ -88,7 +88,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 
 ### Spec (7, 11 i 12 listopada 2026)
 
-- Spec powstaje w sesji Claude Code na repo projektu (z telefonu: zakładka Code). Projekt trzyma kopię skilla i regułę z `templates/claude/CLAUDE.md`; bez reguły sesja od razu implementuje. ZIP do zwykłego czatu (`npm run skill:zip`) to opcja.
+- Spec powstaje w sesji Claude Code na repo projektu (z telefonu: zakładka Code). Skill i regułę z `templates/claude/CLAUDE.md` sesja dostaje z hooka startu; bez reguły sesja od razu implementuje. ZIP do zwykłego czatu (`npm run skill:zip`) to opcja.
 - Spec-writer najpierw pyta „notatka czy spec?”. Notatka to issue z etykietą `idea`. Spec trafia do issue bez `ready`, a `ready` spec-writer dodaje dopiero na zgodę właściciela. Każde issue ma blok „Wiadomość właściciela” z oryginałem; spec ma pierwszeństwo.
 - Pytania w rundach: najwyżej 5 w wiadomości, kolejna runda tylko o to, co otworzyły odpowiedzi. Po 3 rundach z otwartymi decyzjami spec-writer proponuje podział.
 - Taśma planuje tylko issue ze specem (sekcje w `SPEC_SECTIONS`). `/split` na notatce działa, a na zadaniu w toku odpowiada „za późno”. Issue zakłada konto właściciela, więc strażnik taśmy je przepuszcza.
@@ -99,6 +99,12 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 - Plan uzasadnia decyzje (`decisions`: wybór, powód, odrzucone opcje), a plan z nowymi pakietami bez decyzji nie przechodzi sprawdzenia. Lekcja z aplikacji: planer wybrał starszą wersję skrzyni bez magazynu dla Androida, a plan nie mówił dlaczego.
 - Decyzja właściciela to pytanie w issue z opcjami i rekomendacją (`blocked` + `question`), a nie sama blokada; inne zadania idą dalej. Pytanie dotyczy tylko zadania i produktu; brak uprawnienia czy narzędzia to problem taśmy. Implementer czyta źródła zależności spoza repo (`read_dirs`, np. z presetu `rust`), bo API pakietów nowszych niż wiedza modelu sprawdza w kodzie. Wzór: fabryka agentów, w której agent nie pyta na czacie, tylko w zgłoszeniu.
 - `/plan <uwaga>` działa, gdy plan czeka. Planer czyta rozmowę z issue: pytania taśmy i wszystkie `/plan`, od najstarszego (lekcja z aplikacji: bez pytania planer odczytał „/plan A” jako opcję z innej sprawy). Odpowiada na każdą uwagę w `replies`, a recenzenci i oceniacz dostają je razem z `/change`. Plan, który od razu trafia do implementera, poprawia `/change` w PR.
+
+### Projektowanie zadań (3 grudnia 2026)
+
+- Decyzja zapada tam, gdzie jest już konkretna. Architekturę ogólną (warstwy, granice, gdzie co leży) ustala `factory-init`. Model danych ustala sesja backlogu dla paczki: spec-writer proponuje encje, relacje i źródło prawdy, właściciel zatwierdza je z paczką, a pierwsze zadanie dopisuje je do `CLAUDE.md`. Nowa encja albo moduł zgodne ze specem trafiają do `CLAUDE.md` w tym samym PR, a zmiana modelu albo granic modułów, której spec nie przesądza, to pytanie w planie.
+- Planer rozpisuje każde kryterium na 1–4 przypadki testowe (sytuacja → wynik), implementer zaczyna od nich, a recenzent testów je rozlicza. Lekcja z aplikacji: nieprecyzyjne kryteria („6 px poza każdą krawędzią” przy przyciskach 8 px od siebie, dostępność `/plan`) wychodziły dopiero w trzeciej rundzie poprawek.
+- Odrzucone: model danych i mapa modułów w `factory-init` (na starcie projektu to spekulacja, z którą walczą kolejne zadania) i testy zatwierdzane przez właściciela przed kodem (za ciężkie na telefon).
 
 ### Koszt (7 listopada 2026)
 

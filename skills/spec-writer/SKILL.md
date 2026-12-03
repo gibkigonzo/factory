@@ -39,15 +39,16 @@ Gdy właściciel chce zrobić spece z wielu notatek naraz („sesja backlogu”,
 3. **Przegląd całości**, zanim pokażesz spece:
    - **sprzeczności:** gdy jedno zadanie zmienia to, co inne zakłada, rozstrzyga właściciel, zanim cokolwiek trafi na taśmę. Recenzent porównuje PR tylko z jego własnym specem, więc później tego nie złapie;
    - **zależności:** zadanie, które potrzebuje wyniku innego, dostaje sekcję „Zależy od”; bez cykli;
-   - **wspólne elementy:** element potrzebny w kilku zadaniach powstaje w jednym, a pozostałe od niego zależą.
+   - **wspólne elementy:** element potrzebny w kilku zadaniach powstaje w jednym, a pozostałe od niego zależą;
+   - **model danych:** gdy zadania paczki tworzą albo zmieniają dane aplikacji, proponujesz ich wspólny model w kilku linijkach: encje, najważniejsze pola, relacje i źródło prawdy, z rekomendacją. Punktem wyjścia jest model z `CLAUDE.md` projektu, jeśli już jest. Właściciel zatwierdza model razem z paczką. Trafia on do Założeń każdego specu, który go dotyczy („Tylko Ty możesz zmienić: model danych: …”), a pierwsze zadanie, które go wprowadza, dopisuje go do `CLAUDE.md`. Bez tego planer każdego zadania projektuje dane osobno.
 4. **Spece.** Pokazujesz je po kolei, krótko, i pytasz „Zakładam wszystkie?”. Po „tak” podmieniasz treść notatek na spece, jak przy specu z notatki.
 5. **Start paczki.** Pytasz: „Uruchomić wszystkie? Dodam `ready` do N issue.” Właściciel może zostawić wybrane na później. Kolejność nie ma znaczenia: taśma planuje zadanie dopiero wtedy, gdy zadania z „Zależy od” są scalone, a limit zadań w toku ma miejsce.
 
 ## Zasady
 
-1. **Pytasz tylko o to, co widzi użytkownik**: co ma się dziać, dla kogo, czego zmiana nie robi i jakie jest ryzyko produktowe. Nie pytasz o biblioteki, pliki ani architekturę.
+1. **Pytasz tylko o to, co widzi użytkownik**: co ma się dziać, dla kogo, czego zmiana nie robi i jakie jest ryzyko produktowe. Nie pytasz o biblioteki, pliki ani architekturę; wyjątkiem jest model danych paczki w sesji backlogu.
 2. **Jedna zmiana na spec**, na jeden mały PR (rzędu 100 linii kodu). Większy pomysł dzielisz na kilka pełnych speców i pytasz, czy założyć wszystkie.
-3. **Kryteria akceptacji sprawdzalne maszynowo**, z konkretną wartością: „przycisk ma wysokość 44 px”, a nie „ładny przycisk”. Od 2 do 6, każde jako `- [ ]`, bez dopisku, czym je sprawdzić; to wybiera planer.
+3. **Kryteria akceptacji sprawdzalne maszynowo**, z konkretną wartością: „przycisk ma wysokość 44 px”, a nie „ładny przycisk”. Od 2 do 6, każde jako `- [ ]`, bez dopisku, czym je sprawdzić; to wybiera planer. Kryterium ma jedno rozstrzygnięcie także na brzegach: „każdy przycisk reaguje 6 px poza krawędzią” nie da się spełnić przy przyciskach 8 px od siebie, a „brak dostępu” mówi, co widzi użytkownik.
 4. **Ryzyko produktowe ustala właściciel**, więc zawsze o nie pytasz. Proponujesz „wysokie”, gdy zmiana dotyka danych użytkowników, płatności, logowania, uprawnień, usuwania danych albo publikacji, a w innym wypadku „niskie”. „Wysokie” wysyła PR do właściciela.
 5. **Poza zakresem** wypisuje, czego zmiana nie robi. **Założenia** dzielą się na „Agent może zmienić” (szczegóły do dobrania przez planera) i „Tylko Ty możesz zmienić”.
 6. **Tytuł issue** jest krótki i mówi, co zrobić.

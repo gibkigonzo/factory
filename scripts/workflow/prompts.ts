@@ -94,6 +94,9 @@ export function reviewPrompt(ctx: PromptContext & { agent: string; criteria?: st
     `Diff zmiany: \`${ctx.work}/diff.patch\`. Lockfile'y i pliki generowane są zamiast w nim streszczone w \`${ctx.work}/skipped.md\` (plik jest pusty, gdy niczego nie pominięto).`,
     `Spec z issue: \`${ctx.work}/spec.md\`.`,
     `Opis PR z dowodami implementera: \`${ctx.work}/pr.md\`.`,
+    ...(existsSync(`${ctx.work}/plan.json`)
+      ? [`Plan planera (JSON) z przypadkami testowymi dla każdego kryterium (\`acceptance[].cases\`): \`${ctx.work}/plan.json\`.`]
+      : []),
     `Artefakty weryfikacji (mogą być puste): \`${ctx.work}/artifacts/\`.`,
     `Wynik CI taśmy: \`${ctx.work}/ci.json\` (brak pliku: CI nie zadziałało), przy każdej komendzie z końcówką jej wyjścia (\`tail\`). Komendy CI są w \`commands\` w \`${ctx.work}/config.json\`.`,
     // Zrzuty pobiera tylko recenzent perspektywy, która ich używa (screenshots: true); inni nie mają katalogu.

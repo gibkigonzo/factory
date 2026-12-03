@@ -407,6 +407,11 @@ describe('workflowy fabryki', () => {
     assert.match(blocked, /--remove-label factory:retry/, 'blokada implementera zdejmuje znacznik');
   });
 
+  it('recenzja pobiera plan z issue dla recenzentów, a brak planu nie zatrzymuje recenzji', () => {
+    const review = workflows.review!.text;
+    assert.match(review, /find-plan --issue "\$ISSUE" > "\$W\/plan\.json" 2>\/dev\/null \|\| rm -f "\$W\/plan\.json"/);
+  });
+
   it('przerwane CI recenzji (np. brak runnera) dostaje komentarz w PR, bo pętla i ocena ryzyka wtedy nie ruszają', () => {
     const job = workflows.review!.data.jobs.stalled as Job & { if?: string; needs?: string[] };
     assert.deepEqual(job.needs, ['guard', 'ci']);

@@ -14,7 +14,7 @@ const PLAN = {
   size: { lines: 40, files: 2 },
   files: ['src/components/Hero.vue'],
   expected_level: 'Low',
-  acceptance: [{ criterion: 'nagłówek ma 48 px', evidence: 'test: e2e/hero.spec.ts › rozmiar' }],
+  acceptance: [{ criterion: 'nagłówek ma 48 px', evidence: 'test: e2e/hero.spec.ts › rozmiar', cases: ['390 px → nagłówek ma 48 px'] }],
   assumptions: [],
 };
 
@@ -52,6 +52,17 @@ describe('sprawdzanie wyjścia', () => {
     assert.deepEqual(errors('plan', { ...PLAN, expected_level: 'low' }), [
       'odpowiedź.md: expected_level: oczekiwano jednej z wartości: Low, High; jest: "low"',
     ]);
+  });
+
+  it('każde kryterium planu ma przypadki testowe; plan blocked ich nie potrzebuje', () => {
+    const bare = { ...PLAN, acceptance: [{ criterion: 'nagłówek ma 48 px', evidence: 'test: e2e/hero.spec.ts › rozmiar' }] };
+    assert.deepEqual(errors('plan', bare), [
+      'odpowiedź.md: acceptance[0].cases: każde kryterium planu wymaga co najmniej jednego przypadku testowego',
+    ]);
+    const empty = { ...PLAN, acceptance: [{ ...PLAN.acceptance[0], cases: [] }] };
+    assert.equal(errors('plan', empty).length, 1);
+    const question = { question: 'Który format?', options: ['A', 'B'], recommended: 1 };
+    assert.deepEqual(errors('plan', { ...bare, decision: 'blocked', questions: [question] }), []);
   });
 
   it('decyzje planera muszą być spójne', () => {

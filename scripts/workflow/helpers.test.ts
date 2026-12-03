@@ -202,6 +202,20 @@ describe('prompty etapów', () => {
   });
 });
 
+describe('plan dla recenzentów', () => {
+  it('recenzent dostaje plan z przypadkami testowymi, gdy plik jest; bez planu nie ma linii', () => {
+    const work = mkdtempSync(join(tmpdir(), 'factory-plan-prompt-'));
+    try {
+      const line = /Plan planera \(JSON\) z przypadkami testowymi dla każdego kryterium \(`acceptance\[\]\.cases`\): `.*plan\.json`/;
+      assert.doesNotMatch(reviewPrompt({ work, agent: 'review-tests' }), line);
+      writeFileSync(join(work, 'plan.json'), '{}');
+      assert.match(reviewPrompt({ work, agent: 'review-tests' }), line);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('polecenia właściciela dla recenzentów', () => {
   it('każdy recenzent widzi /change właściciela jako decyzję ważniejszą od specu; pusty plik nie dodaje linii', () => {
     const work = mkdtempSync(join(tmpdir(), 'factory-owner-prompt-'));
@@ -336,6 +350,21 @@ describe('teksty publikowane przez workflow', () => {
     assert.ok(comment.indexOf('Odpowiedzi na Twoje uwagi') < comment.indexOf('Decyzje i alternatywy'));
     assert.match(comment, /Napisz w tym issue `\/plan <pytanie albo uwaga>`/, 'plan czeka: jest okno na dyskusję');
     assert.doesNotMatch(planComment(planned), /\/plan <pytanie/, 'plan rusza od razu: poprawka idzie przez /change w PR');
+  });
+
+  it('plan pokazuje przypadki testowe kryteriów, zwinięte; bez przypadków nie ma sekcji', () => {
+    const planned = {
+      ...plan,
+      decision: 'planned',
+      questions: [],
+      acceptance: [
+        { criterion: 'Lista pokazuje projekty', cases: ['dwa projekty → dwie karty', 'brak projektów → „Brak projektów z fabryką”'] },
+        { criterion: 'Błąd sieci', cases: ['GitHub nie odpowiada → „Brak połączenia z GitHubem”'] },
+      ],
+    };
+    const comment = planComment(planned);
+    assert.match(comment, /<details><summary>Przypadki testowe \(3\)<\/summary>\n\n- Lista pokazuje projekty\n  - dwa projekty → dwie karty\n  - brak projektów → „Brak projektów z fabryką”\n- Błąd sieci\n  - GitHub nie odpowiada/);
+    assert.doesNotMatch(planComment({ ...planned, acceptance: [{ criterion: 'a' }] }), /Przypadki testowe/);
   });
 
   it('opis PR zamyka issue i ma dowody', () => {
