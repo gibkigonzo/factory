@@ -8,13 +8,13 @@
 # Dziennik i komendy działają zawsze.
 # Harmonogram: cron z godziną (np. '17 4 * * *') to dzienny przegląd (dziennik i kolejka). Cron co godzinę
 # (z samymi gwiazdkami poza minutą, np. '47 * * * *') to budzik: tylko job line, który po resecie limitu
-# subskrypcji wznawia taśmę bez czekania na zdarzenie. Lekcja z aplikacji: taśma stała 8 h po resecie limitu.
+# subskrypcji wznawia taśmę bez czekania na zdarzenie; to zapas dla etapu wake, bo harmonogram GitHuba bywa opóźniony.
 name: factory-pipeline
 
 on:
   workflow_call:
     inputs:
-      stage: { type: string, default: '', description: 'Etap z workflow_dispatch: plan, implement, review, journal, queue, architecture' }
+      stage: { type: string, default: '', description: 'Etap z workflow_dispatch: plan, implement, review, journal, queue, architecture, wake' }
       issue: { type: string, default: '' }
       pr: { type: string, default: '' }
       note: { type: string, default: '' }
@@ -202,6 +202,7 @@ jobs:
       pr: ${{ inputs.pr }}
       factory_ref: ${{ inputs.factory_ref }}
       runs_on: ${{ inputs.agents_runs_on || inputs.runs_on }}
+      workflow: ${{ inputs.workflow }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     permissions:
@@ -209,6 +210,7 @@ jobs:
       checks: write
       issues: write
       pull-requests: write
+      actions: write   # etap wake po limicie subskrypcji oceniacza
 
   merge:
     needs: risk
@@ -278,6 +280,37 @@ jobs:
       contents: read
       issues: write
       pull-requests: read
+
+  # Czeka do resetu limitu subskrypcji albo do północy UTC po dziennym limicie przebiegów i wznawia taśmę. Uruchamiają
+  # go zapis limitu i implementer ponad daily_runs, bo harmonogram GitHuba przychodzi z wielogodzinnym opóźnieniem albo
+  # wcale (lekcja z aplikacji: budzik co godzinę odpalił dwa razy na dobę). Bez Claude; w repo publicznym minuty
+  # runnera są darmowe, w prywatnym sen kosztuje do 5,5 h minut Ubuntu na każdy limit.
+  wake:
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'wake'
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gibkigonzo/factory
+          ref: ${{ inputs.factory_ref }}
+          path: .factory-src
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Czekanie na reset i wznowienie
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTE: ${{ inputs.note }}
+          WORKFLOW: ${{ inputs.workflow }}
+        run: bash .factory-src/scripts/workflow/wake.sh
 
   commands:
     if: github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/')

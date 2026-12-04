@@ -289,6 +289,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: write   # uruchamia etap wake, który wznowi taśmę po resecie
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -308,6 +309,7 @@ jobs:
           PR: ''
           NOTE: ${{ inputs.note }}
           UNTIL: ${{ needs.plan.outputs.until }}
+          WORKFLOW: ${{ inputs.workflow }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash .factory-src/scripts/workflow/limit-pause.sh
 

@@ -11,6 +11,7 @@ on:
       factory_ref: { type: string, default: main }
       runs_on: { type: string, default: ubuntu-latest }
       node_version: { type: string, default: '22' }
+      workflow: { type: string, default: factory.yml, description: 'Plik workflowu projektu: etap wake po limicie' }
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: { required: true }
 
@@ -207,6 +208,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
+      actions: write   # uruchamia etap wake, który wznowi taśmę po resecie
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -226,6 +228,7 @@ jobs:
           PR: ${{ inputs.pr }}
           NOTE: ''
           UNTIL: ${{ needs.assess.outputs.until }}
+          WORKFLOW: ${{ inputs.workflow }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash .factory-src/scripts/workflow/limit-pause.sh
 

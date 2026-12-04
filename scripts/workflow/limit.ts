@@ -79,6 +79,44 @@ export function lineState(issues: readonly { number: number; body?: string }[], 
   return holding.length ? { stopped: true, issue: holding[0]!, expired } : { stopped: false, expired };
 }
 
+/** Najdłuższy sen joba `wake` w jednym przebiegu: job GitHuba żyje najwyżej 6 h, więc dłuższe czekanie idzie w kolejnym. */
+export const WAKE_BUDGET_MS = 330 * 60 * 1000;
+/** Zapas po północy UTC, od której liczy się dzienny limit przebiegów (`daily_runs`). */
+const DAILY_MARGIN_MS = 5 * 60 * 1000;
+
+export type WakePlan = { action: 'exit' } | { action: 'go' } | { action: 'rearm' } | { action: 'sleep'; seconds: number };
+
+/**
+ * Co ma zrobić job `wake`: dla limitu subskrypcji czeka do najpóźniejszego resetu z otwartych issue limitu, a dla
+ * dziennego limitu przebiegów (`note` = `daily-RRRRMMDD`) do tej daty po północy UTC. Bez issue limitu nie ma na co
+ * czekać (taśmę wznowiło już zdarzenie albo /start). Gdy budżet przebiegu się kończy, job uruchamia się od nowa.
+ * Powód: harmonogram GitHuba przychodzi z wielogodzinnym opóźnieniem albo wcale, a workflow_dispatch od razu.
+ */
+export function wakePlan(input: {
+  issues: readonly { number: number; body?: string }[];
+  note: string;
+  now: Date;
+  started: Date;
+  budgetMs?: number;
+}): WakePlan {
+  let target: number | undefined;
+  const daily = /^daily-(\d{4})(\d{2})(\d{2})$/.exec(input.note);
+  if (daily) {
+    target = Date.UTC(Number(daily[1]), Number(daily[2]) - 1, Number(daily[3])) + DAILY_MARGIN_MS;
+  } else {
+    for (const issue of input.issues) {
+      const until = stopUntil(issue.body ?? '');
+      if (until) target = Math.max(target ?? 0, Date.parse(until));
+    }
+  }
+  if (target === undefined || Number.isNaN(target)) return { action: 'exit' };
+  const now = input.now.getTime();
+  if (target <= now) return { action: 'go' };
+  const left = input.started.getTime() + (input.budgetMs ?? WAKE_BUDGET_MS) - now;
+  if (left < 60 * 1000) return { action: 'rearm' };
+  return { action: 'sleep', seconds: Math.ceil(Math.min(target - now, left) / 1000) };
+}
+
 const hhmm = (iso: string) => `${iso.slice(11, 16)} UTC`;
 const day = (iso: string) => iso.slice(0, 10);
 
@@ -89,7 +127,7 @@ export function limitStopBody(until: string, stage: string, target: string): str
   return [
     `Limit subskrypcji Claude wyczerpany w etapie „${stage}” (#${target}). Taśma wstrzymuje nowe etapy do ${hhmm(until)} (${day(until)}).`,
     '',
-    'Po tej godzinie cogodzinny budzik taśmy albo pierwsze zdarzenie (komentarz z komendą, etykieta `ready`, PR fabryki, dzienny przegląd) zamknie to issue i wznowi wstrzymane etapy. Wcześniej: `/start` w dowolnym issue albo PR.',
+    'O tej godzinie taśma sama zamknie to issue i wznowi wstrzymane etapy (etap `wake` czeka na reset); wcześniejsze zdarzenie po resecie zrobi to samo. Wcześniej: `/start` w dowolnym issue albo PR.',
     '',
     `<!-- factory:stop ${data} -->`,
     '',

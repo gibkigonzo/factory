@@ -614,6 +614,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
+      actions: write   # uruchamia etap wake, który wznowi taśmę po resecie
     outputs:
       limited: ${{ steps.until.outputs.limited }}
     steps:
@@ -650,6 +651,7 @@ jobs:
           STAGE: review
           PR: ${{ inputs.pr }}
           UNTIL: ${{ steps.until.outputs.until }}
+          WORKFLOW: ${{ inputs.workflow }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash .factory-src/scripts/workflow/limit-pause.sh
 
