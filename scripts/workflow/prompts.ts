@@ -5,6 +5,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseFrontmatter, ROOT } from '../agents/files.ts';
 import { screenshotsTask } from './screenshots.ts';
+import { matchesAny } from '../risk/glob.ts';
+import type { Guideline } from '../config/spec.ts';
 
 export interface PromptContext {
   /** Katalog z danymi dla agenta, np. .factory/work. */
@@ -21,6 +23,38 @@ function body(path: string): string {
   return parseFrontmatter(readFileSync(join(ROOT, path), 'utf8')).body.trim();
 }
 
+/** Wytyczne z `guidelines` w config.json; brak pliku albo pola to brak wytycznych. */
+function readGuidelines(work: string): Guideline[] {
+  const path = `${work}/config.json`;
+  if (!existsSync(path)) return [];
+  const list = (JSON.parse(readFileSync(path, 'utf8')) as { guidelines?: Guideline[] }).guidelines;
+  return Array.isArray(list) ? list : [];
+}
+
+/** Pliki zmienione w diffie (nagłówki `diff --git a/… b/…`), także usunięte. */
+export function changedFiles(patch: string): string[] {
+  const files = new Set<string>();
+  for (const m of patch.matchAll(/^diff --git a\/(.+?) b\/(.+)$/gm)) {
+    files.add(m[1]!);
+    files.add(m[2]!);
+  }
+  return [...files];
+}
+
+/**
+ * Linia zadania z wytycznymi projektu. Bez `changed` (plan, implementacja) wszystkie, z `changed` (recenzja) tylko te,
+ * których ścieżek dotyka PR. Agent dostaje pliki od taśmy, a nie z odsyłacza w CLAUDE.md, który mógłby pominąć
+ * (lekcja z aplikacji: recenzent dostępności nie znał zasady celu dotyku i wymusił przyciski większe niż w makietach).
+ */
+export function guidelinesTask(guidelines: readonly Guideline[], changed?: readonly string[]): string[] {
+  const relevant = changed ? guidelines.filter((g) => changed.some((f) => matchesAny(f, g.paths))) : guidelines;
+  if (!relevant.length) return [];
+  const list = relevant.map((g) => `\`${g.path}\` (${g.about}; ścieżki: ${g.paths.map((p) => `\`${p}\``).join(', ')})`).join('; ');
+  return [
+    `Wytyczne projektu w katalogu roboczym: ${list}. Przeczytaj te, których ścieżek dotyczy ${changed ? 'zmiana' : 'zadanie'}. To zasady właściciela: mają pierwszeństwo przed ogólnymi regułami i Twoją domyślną praktyką, a zgodność z nimi nie jest błędem.`,
+  ];
+}
+
 function task(lines: readonly string[]): string {
   return ['## Zadanie w tym uruchomieniu', '', ...lines.map((line) => `- ${line}`), '', DATA, STRUCTURED].join('\n');
 }
@@ -34,6 +68,7 @@ export function planPrompt(ctx: PromptContext): string {
       `Issue #${ctx.issue}: \`${ctx.work}/issue.md\`.`,
       `\`factory.yml\` złożony z warstw (JSON): \`${ctx.work}/config.json\`. Nie uruchamiasz skryptów; konfigurację masz w tym pliku.`,
       'Plan dla człowieka (podejście, pliki, testy, założenia) wpisz w Markdown w pole `details`.',
+      ...guidelinesTask(readGuidelines(ctx.work)),
       ...(owner
         ? [`Rozmowa z właścicielem o planie (pytania taśmy i jego komendy \`/plan\`, od najstarszego): \`${owner}\`. Jego uwagi to decyzje ważniejsze od specu; krótka odpowiedź, np. „A”, dotyczy ostatniego pytania taśmy przed nią. Na każdą uwagę odpowiedz w \`replies\`.`]
         : []),
@@ -61,6 +96,7 @@ export function implementPrompt(ctx: PromptContext & { change?: boolean; screens
     `\`factory.yml\` złożony z warstw (JSON): \`${ctx.work}/config.json\`. Komendę \`setup\` i instalację nowych zależności z planu workflow uruchomił już przed Tobą.`,
     'Gałąź, commit, push i PR robi workflow. Ty zmieniasz pliki w katalogu roboczym i uruchamiasz komendy z `commands`.',
     'Krótki opis zmian dla opisu PR wpisz w pole `summary`.',
+    ...guidelinesTask(readGuidelines(ctx.work)),
   ];
   // Źródła zależności spoza repo: API pakietów nowszych niż wiedza modelu sprawdzasz w kodzie, a nie z pamięci.
   if (ctx.readDirs?.length) {
@@ -101,6 +137,10 @@ export function reviewPrompt(ctx: PromptContext & { agent: string; criteria?: st
     `Wynik CI taśmy: \`${ctx.work}/ci.json\` (brak pliku: CI nie zadziałało), przy każdej komendzie z końcówką jej wyjścia (\`tail\`). Komendy CI są w \`commands\` w \`${ctx.work}/config.json\`.`,
     // Zrzuty pobiera tylko recenzent perspektywy, która ich używa (screenshots: true); inni nie mają katalogu.
     ...screenshotsTask(`${ctx.work}/screenshots`, `${ctx.work}/screenshots-base`),
+    ...guidelinesTask(
+      readGuidelines(ctx.work),
+      existsSync(`${ctx.work}/diff.patch`) ? changedFiles(readFileSync(`${ctx.work}/diff.patch`, 'utf8')) : undefined,
+    ),
   ];
   // Polecenia właściciela z PR dostaje każdy recenzent: zmiana, o którą prosił, nie jest „spoza specu”.
   const owner = ownerFile(ctx.work);

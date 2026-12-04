@@ -175,6 +175,11 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 - Widoki to makiety HTML w `design/`, złożone z tokenów i komponentów systemu. Robi je Claude w sesji Claude Code, także z telefonu. Właściciel akceptuje je na zrzutach przy 390 i 1280 px, a do repo trafiają przez PR.
 - Powód: Claude Design działa tylko na komputerze, a każdy krok właściciela ma dać się zrobić z telefonu. Styl zmienia się rzadko, a widoków jest dużo. Lekcja z aplikacji: makiety zrobione bez systemu dodały dwa kolory sygnałowe, których system nie ma.
 
+### Wytyczne projektu (4 grudnia 2026)
+
+- Szczegółowe zasady dla części kodu (wymiary komponentów, pisanie typów) leżą w osobnych plikach, a `CLAUDE.md` tylko do nich odsyła. Projekt wpisuje je w `guidelines` w `factory.yml` (plik, ścieżki i opis), a taśma podaje plik planerowi i implementerowi zawsze, a recenzentom, gdy PR zmienia któryś z plików ze ścieżek. Wytyczne mają pierwszeństwo przed ogólnymi regułami perspektyw.
+- Powód: sam odsyłacz w `CLAUDE.md` działa tylko, gdy agent go otworzy, a zasady szczegółowe w `CLAUDE.md` rozdmuchują go dla każdego etapu i rozjeżdżają się z Design Systemem. Lekcja z aplikacji: recenzent dostępności nie zauważył obszaru trafienia przycisku (32 px z `::after` do 44 px), uznał przyciski za za małe, a poprawka podniosła je wbrew makietom. Perspektywa `accessibility-web` liczy teraz obszar trafienia, a nie wymiar widoczny.
+
 ## Otwarte pytania
 
 - Czy routines Claude Code reagują na zdarzenia issues i jakie mają limity?

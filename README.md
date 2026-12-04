@@ -216,6 +216,7 @@ Warstwy składają się w kolejności `base` → presety z `extends` → `factor
 | `quality`, `exceptions` | `base`, projekt | progi powtórzeń i przeglądu architektury; wyjątki zawsze z powodem |
 | `reviewers`, `models`, `effort`, `advisor` | `base`, projekt | perspektywy recenzji, modele, wysiłek i doradca na etapach |
 | `read_dirs` | presety, projekt | katalogi spoza repo, które czyta implementer (np. źródła zależności) |
+| `guidelines` | projekt | pliki z wytycznymi i ścieżki, których dotyczą; dostają je planer, implementer i recenzenci zmian na tych ścieżkach |
 | `wip_limit`, `daily_runs` | `base`, projekt | zadania naraz i dzienny limit przebiegów z Claude |
 | `evidence.screenshots` | projekt | komenda zrzutów ekranu |
 

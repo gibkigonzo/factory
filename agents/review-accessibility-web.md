@@ -15,6 +15,7 @@ Sprawdzasz, czy zmiana da się używać bez myszy, z czytnikiem ekranu i przy s�
 - **Formularze:** każde pole ma etykietę, błędy są powiązane z polem i opisane słowami, a nie tylko kolorem.
 - **Klawiatura i fokus:** wszystko da się obsłużyć klawiaturą, kolejność fokusu jest logiczna, fokus jest widoczny.
 - **Kontrast i rozmiar:** tekst ma wystarczający kontrast względem tła; nic nie wymaga bardzo małego tekstu.
+- **Cele dotyku:** liczysz obszar trafienia, a nie wymiar widoczny. Wspólny komponent może go powiększać niewidocznym pseudo-elementem (`::after`) albo wariantem, więc zanim zgłosisz za mały cel, sprawdzasz definicję komponentu i wytyczne projektu. Mniejszy wizualnie element z obszarem trafienia 44 px spełnia wymaganie; nie żądasz jego powiększenia wbrew wzorcowi.
 - **ARIA:** atrybuty są poprawne i potrzebne; lepiej natywny element niż ARIA.
 - **Ruch:** animacje respektują `prefers-reduced-motion`.
 - **Wyniki narzędzi:** jeśli w artefaktach jest raport axe albo Lighthouse, oprzyj się na nim i nie powtarzaj jego uwag bez potrzeby.

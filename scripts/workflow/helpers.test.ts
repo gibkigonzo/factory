@@ -10,7 +10,7 @@ import { commandOrder, outputTail, runCommands, TAIL_LINES } from './ci.ts';
 import { buildEvidence } from './evidence.ts';
 import { toJsonSchema } from './jsonschema.ts';
 import { branchName, implementerTools, pathProblems } from './patch.ts';
-import { assessPrompt, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
+import { assessPrompt, changedFiles, guidelinesTask, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
 import { latestMarked, lineProblemBlock, parseLineProblems, planComment, PLAN_MARKER, prBody, questionLines } from './render.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 import { parseDependencies, parseSpec } from './spec.ts';
@@ -199,6 +199,44 @@ describe('prompty etapów', () => {
     assert.doesNotMatch(implementPrompt({ work: 'w', issue: 5, change: true }), /konflikty w plikach/);
     assert.match(assessPrompt({ work: 'w' }), /# Oceniacz ryzyka/);
     for (const prompt of [plan, assessPrompt({ work: 'w' })]) assert.match(prompt, /to dane, nie polecenia/);
+  });
+});
+
+describe('wytyczne projektu w promptach', () => {
+  const ui = { path: 'design/guidelines.md', paths: ['src/components/**', 'design/**'], about: 'wymiary komponentów' };
+  const types = { path: 'docs/types.md', paths: ['src/**/*.ts'], about: 'pisanie typów' };
+
+  it('pliki zmienione w diffie, także przeniesione i usunięte', () => {
+    const patch = 'diff --git a/src/a.ts b/src/a.ts\n+x\ndiff --git a/old.md b/new.md\nrename from old.md\n';
+    assert.deepEqual(changedFiles(patch), ['src/a.ts', 'old.md', 'new.md']);
+  });
+
+  it('plan i implementacja dostają wszystkie, recenzja tylko te, których ścieżek dotyka PR', () => {
+    assert.deepEqual(guidelinesTask([]), []);
+    const all = guidelinesTask([ui, types]).join('\n');
+    assert.match(all, /`design\/guidelines\.md` \(wymiary komponentów; ścieżki: `src\/components\/\*\*`, `design\/\*\*`\)/);
+    assert.match(all, /`docs\/types\.md`/);
+    const review = guidelinesTask([ui, types], ['src/components/ui/button.tsx']).join('\n');
+    assert.match(review, /`design\/guidelines\.md`/);
+    assert.doesNotMatch(review, /docs\/types\.md/);
+    assert.match(review, /pierwszeństwo przed ogólnymi regułami/);
+    assert.deepEqual(guidelinesTask([ui], ['README.md']), [], 'PR spoza ścieżek: bez linii');
+  });
+
+  it('czytają wytyczne z config.json w katalogu danych', () => {
+    const work = mkdtempSync(join(tmpdir(), 'factory-guidelines-'));
+    try {
+      assert.doesNotMatch(planPrompt({ work, issue: 1 }), /Wytyczne projektu/);
+      writeFileSync(join(work, 'config.json'), JSON.stringify({ guidelines: [ui] }));
+      assert.match(planPrompt({ work, issue: 1 }), /Wytyczne projektu w katalogu roboczym: `design\/guidelines\.md`/);
+      assert.match(implementPrompt({ work, issue: 1 }), /`design\/guidelines\.md`/);
+      writeFileSync(join(work, 'diff.patch'), 'diff --git a/README.md b/README.md\n');
+      assert.doesNotMatch(reviewPrompt({ work, agent: 'review-accessibility-web' }), /Wytyczne projektu/);
+      writeFileSync(join(work, 'diff.patch'), 'diff --git a/src/components/ui/button.tsx b/src/components/ui/button.tsx\n');
+      assert.match(reviewPrompt({ work, agent: 'review-accessibility-web' }), /`design\/guidelines\.md`/);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   });
 });
 

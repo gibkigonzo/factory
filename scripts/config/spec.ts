@@ -51,6 +51,23 @@ const advisor: Spec = { kind: 'string', pattern: ADVISOR, hint: 'opus, sonnet, f
 export const READ_DIR = /^~(\/(?!\.\.?(\/|$))[A-Za-z0-9._-]+)+$/;
 const readDir: Spec = { kind: 'string', pattern: READ_DIR, hint: 'ścieżka w katalogu domowym, np. ~/.cargo/registry/src' };
 
+/** Plik w repo projektu: ścieżka względna, bez segmentów `.` i `..`. */
+export const REPO_FILE = /^(?!\/)(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9._/-]+$/;
+
+/**
+ * Wytyczne projektu: plik z zasadami dla części kodu (np. wymiary komponentów, pisanie typów) i ścieżki, których dotyczy.
+ * Taśma podaje go planerowi i implementerowi zawsze, a recenzentom, gdy PR zmienia któryś z plików ze ścieżek.
+ */
+const guideline: Spec = {
+  kind: 'object',
+  fields: {
+    path: { kind: 'string', pattern: REPO_FILE, hint: 'ścieżka pliku w repo, np. design/guidelines.md' },
+    paths: globs,
+    about: text,
+  },
+  required: ['path', 'paths', 'about'],
+};
+
 function namedMap(value: Spec): Spec {
   return { kind: 'map', key: NAME, keyHint: NAME_HINT, value };
 }
@@ -135,6 +152,7 @@ export const SCHEMA: Extract<Spec, { kind: 'object' }> = {
     },
     advisor: { kind: 'object', fields: { planner: advisor, implementer: advisor } },
     read_dirs: { kind: 'list', item: readDir },
+    guidelines: { kind: 'list', item: guideline },
     shadow: {
       kind: 'object',
       fields: {
@@ -171,6 +189,7 @@ export const PROJECT_ONLY = [
   'evidence',
   'dependencies',
   'exceptions',
+  'guidelines',
   'reviewers.extra',
   'quality.ignore',
 ] as const;
@@ -242,6 +261,12 @@ export interface EcosystemCommands {
   target?: string;
 }
 
+export interface Guideline {
+  path: string;
+  paths: string[];
+  about: string;
+}
+
 export interface GateException {
   path: string;
   gate: Gate;
@@ -294,6 +319,8 @@ export interface FactoryConfig {
   advisor?: { planner?: string; implementer?: string };
   /** Katalogi spoza repo do odczytu przez implementera (--add-dir), np. źródła zależności; ścieżki od ~/. */
   read_dirs: string[];
+  /** Pliki z wytycznymi projektu i ścieżki, których dotyczą; `about` mówi agentom, czego dotyczą. */
+  guidelines: Guideline[];
   /** Progi Bramki 1 trybu cienia. */
   shadow: { gate_prs: number; min_agreement: number; max_false_low: number; min_low: number; revert_days: number };
   exceptions: GateException[];
