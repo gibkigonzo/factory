@@ -4,10 +4,11 @@
 //   stop-body --until <ISO> --stage <s> --target <n>
 //   paused-comment --until --stage --issue --pr --note --stop [--run]
 //   later --until <ISO> [--current <ISO>]         → późniejszy z czasów
+//   wake-plan --issues <issues.json> --note <n> --started <epoch s> [--budget <min>] → action=… i seconds=…
 
 import { existsSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { laterUntil, limitPausedComment, limitStopBody, lineState, stopUntil, usageLimit } from './limit.ts';
+import { laterUntil, limitPausedComment, limitStopBody, lineState, stopUntil, usageLimit, wakePlan } from './limit.ts';
 
 const { values: v, positionals } = parseArgs({
   allowPositionals: true,
@@ -24,6 +25,8 @@ const { values: v, positionals } = parseArgs({
     stop: { type: 'string', default: '' },
     run: { type: 'string' },
     body: { type: 'string' },
+    started: { type: 'string' },
+    budget: { type: 'string' },
   },
 });
 
@@ -68,8 +71,18 @@ function main(command: string | undefined): string {
       });
     case 'later':
       return laterUntil(v.current || undefined, need(v.until, '--until'));
+    case 'wake-plan': {
+      const plan = wakePlan({
+        issues: json(need(v.issues, '--issues')) as { number: number; body?: string }[],
+        note: v.note!,
+        now: new Date(),
+        started: new Date(Number(need(v.started, '--started')) * 1000),
+        ...(v.budget ? { budgetMs: Number(v.budget) * 60 * 1000 } : {}),
+      });
+      return [`action=${plan.action}`, `seconds=${plan.action === 'sleep' ? plan.seconds : ''}`].join('\n');
+    }
     default:
-      throw new Error('komenda: limit, line-state, stop-body, stop-until, paused-comment albo later');
+      throw new Error('komenda: limit, line-state, stop-body, stop-until, paused-comment, later albo wake-plan');
   }
 }
 

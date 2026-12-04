@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { laterUntil, limitPausedComment, limitStopBody, lineState, parseLimit, stopUntil, usageLimit } from './limit.ts';
+import { laterUntil, limitPausedComment, limitStopBody, lineState, parseLimit, stopUntil, usageLimit, wakePlan } from './limit.ts';
 
 const now = new Date('2026-11-12T13:15:00Z');
 const session = (result: string, cost = 0) => [{ type: 'system' }, { type: 'result', is_error: true, result, total_cost_usd: cost }];
@@ -65,5 +65,25 @@ describe('limit subskrypcji', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('etap wake czeka do najpóźniejszego resetu, do północy UTC po dziennym limicie, a przy dłuższym czekaniu rusza od nowa', () => {
+    const now = new Date('2026-11-12T12:00:00.000Z');
+    const stop = (n: number, until: string) => ({ number: n, body: limitStopBody(until, 'review', '46') });
+    const manual = { number: 9, body: '<!-- factory:stop {"reason":"przerwa"} -->' };
+    assert.deepEqual(wakePlan({ issues: [], note: '', now, started: now }), { action: 'exit' }, 'taśma już ruszyła');
+    assert.deepEqual(wakePlan({ issues: [manual], note: '', now, started: now }), { action: 'exit' }, '/stop czeka na /start');
+    assert.deepEqual(wakePlan({ issues: [stop(50, '2026-11-12T11:59:00.000Z')], note: '', now, started: now }), { action: 'go' });
+    assert.deepEqual(
+      wakePlan({ issues: [stop(50, '2026-11-12T13:00:00.000Z'), stop(51, '2026-11-12T14:30:00.000Z')], note: '', now, started: now }),
+      { action: 'sleep', seconds: 9000 },
+      'najpóźniejszy reset',
+    );
+    assert.deepEqual(wakePlan({ issues: [stop(50, '2026-11-19T12:00:00.000Z')], note: '', now, started: now }), { action: 'sleep', seconds: 330 * 60 }, 'limit tygodniowy: najwyżej budżet');
+    const late = new Date(now.getTime() - 330 * 60 * 1000 + 30 * 1000);
+    assert.deepEqual(wakePlan({ issues: [stop(50, '2026-11-19T12:00:00.000Z')], note: '', now, started: late }), { action: 'rearm' }, 'budżet się kończy');
+    assert.deepEqual(wakePlan({ issues: [], note: 'daily-20261113', now, started: now }), { action: 'sleep', seconds: 330 * 60 }, 'do północy dalej niż budżet');
+    assert.deepEqual(wakePlan({ issues: [], note: 'daily-20261113', now: new Date('2026-11-12T22:00:00.000Z'), started: new Date('2026-11-12T22:00:00.000Z') }), { action: 'sleep', seconds: 2 * 3600 + 300 });
+    assert.deepEqual(wakePlan({ issues: [], note: 'daily-20261112', now, started: now }), { action: 'go' }, 'po północy od razu');
   });
 });

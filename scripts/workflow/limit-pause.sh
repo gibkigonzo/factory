@@ -3,7 +3,10 @@
 # (etykieta factory:paused i znacznik, jak przy /stop) i otwiera issue „Taśma czeka na limit subskrypcji”
 # (factory:stopped) z godziną resetu. Kolejny etap z limitem przesuwa tę godzinę, gdy reset jest później.
 #
-# Wejście w zmiennych: STAGE (plan|implement|review), ISSUE, PR, NOTE, UNTIL (ISO), RUN (adres przebiegu, opcjonalny).
+# Nowa albo przesunięta godzina resetu uruchamia etap `wake`, który czeka do niej i wznawia taśmę.
+#
+# Wejście w zmiennych: STAGE (plan|implement|review), ISSUE, PR, NOTE, UNTIL (ISO), RUN (adres przebiegu, opcjonalny),
+# WORKFLOW (plik workflowu projektu; bez niego etap wake nie rusza i taśmę wznowi pierwsze zdarzenie po resecie).
 # gh korzysta z GH_TOKEN i GH_REPO. Treści buduje limit-cli.ts (bez zależności z npm).
 set -euo pipefail
 
@@ -36,14 +39,23 @@ for N in $(jq -r '.[].number' "$TMP/stops.json"); do
   if [ -n "$U" ]; then STOP=$N CURRENT=$U; break; fi
 done
 NEW=$(limit later --until "$UNTIL" --current "$CURRENT")
+WAKE=false
 
 if [ -z "$STOP" ]; then
   limit stop-body --until "$NEW" --stage "$STAGE" --target "$TARGET" > "$TMP/stop.md"
   URL=$(gh issue create --title 'Taśma czeka na limit subskrypcji' --label factory:stopped --body-file "$TMP/stop.md")
   STOP=${URL##*/}
+  WAKE=true
 elif [ "$NEW" != "$CURRENT" ]; then
   limit stop-body --until "$NEW" --stage "$STAGE" --target "$TARGET" > "$TMP/stop.md"
   gh issue edit "$STOP" --body-file "$TMP/stop.md" >/dev/null
+  WAKE=true
+fi
+# Jeden działający etap wake czyta godzinę z issue przy każdym przebudzeniu, więc przesunięcie go nie myli; drugi czeka
+# w kolejce workflowu (concurrency projektu) i kończy się od razu, gdy taśma już ruszyła.
+if [ "$WAKE" = true ] && [[ "${WORKFLOW:-}" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+  gh workflow run "$WORKFLOW" --ref "$(gh api "repos/$GH_REPO" --jq .default_branch)" -f stage=wake \
+    || echo "::warning::Nie udało się uruchomić etapu wake; taśmę wznowi pierwsze zdarzenie po resecie."
 fi
 
 ARGS=(--until "$NEW" --stage "$STAGE" --issue "$ISSUE" --pr "$PR" --note "$NOTE" --stop "$STOP")
