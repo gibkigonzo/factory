@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ROOT } from '../agents/files.ts';
 import { parseOutput, PLAN_SPEC } from '../agents/output.ts';
 import { REVIEW_SPEC } from '../risk/evidence.ts';
 import { commandOrder, outputTail, runCommands, TAIL_LINES } from './ci.ts';
@@ -11,7 +12,7 @@ import { buildEvidence } from './evidence.ts';
 import { toJsonSchema } from './jsonschema.ts';
 import { branchName, implementerTools, pathProblems } from './patch.ts';
 import { assessPrompt, changedFiles, guidelinesTask, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
-import { latestMarked, lineProblemBlock, parseLineProblems, planComment, PLAN_MARKER, prBody, questionLines } from './render.ts';
+import { blockedReasonBlock, latestMarked, lineProblemBlock, parseBlockedReasons, parseLineProblems, planComment, PLAN_MARKER, prBody, questionLines } from './render.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 import { parseDependencies, parseSpec, resolveSplitDependencies } from './spec.ts';
 import { configWith, fullEvidence } from '../risk/fixtures.ts';
@@ -339,6 +340,64 @@ describe('problem taśmy', () => {
     assert.equal((block.match(/-->/g) ?? []).length, 2, 'treść widoczna i koniec znacznika, w JSON-ie strzałka jest zakodowana');
     assert.deepEqual(parseLineProblems(block)[0]?.problem, 'x --> <!-- y');
     assert.deepEqual(parseLineProblems('<!-- factory:line-problem {"stage":"plan"} -->\n<!-- factory:line-problem {zły} -->'), []);
+  });
+});
+
+describe('formaty dla narzędzi: powód blokady i dane planu', () => {
+  const at = '2026-12-05T08:00:00Z';
+  const base = { summary: 'Import wyciągu.', expected_level: 'Low', size: { lines: 40, files: 2 } };
+
+  it('plan z pytaniem niesie powód blokady z treści pytań, a plan bez blokady go nie ma', () => {
+    const questions = [{ question: 'Który format?', options: ['CSV', 'OFX'], recommended: 1 }];
+    const blocked = planComment({ ...base, decision: 'blocked', questions }, undefined, [], undefined, at);
+    assert.deepEqual(parseBlockedReasons(blocked), [{ stage: 'plan', reason: 'Który format?', at }]);
+    assert.deepEqual(parseBlockedReasons(planComment({ ...base, decision: 'planned' }, undefined, [], undefined, at)), []);
+  });
+
+  it('blok danych planu podaje decyzję i nowe zależności z ekosystemem, bez reszty pól', () => {
+    const dependencies = [
+      { name: 'papaparse', version: '5.4' },
+      { name: 'keyring', version: '3', ecosystem: 'cargo', features: ['apple-native'] },
+    ];
+    const comment = planComment({ ...base, decision: 'planned', dependencies });
+    const data = JSON.parse(/<!-- factory:plan-data (\{.*?\}) -->/s.exec(comment)![1]!);
+    assert.deepEqual(data, {
+      decision: 'planned',
+      dependencies: [
+        { name: 'papaparse', version: '5.4' },
+        { name: 'keyring', version: '3', ecosystem: 'cargo' },
+      ],
+    });
+    assert.match(planComment({ ...base, decision: 'split' }), /<!-- factory:plan-data \{"decision":"split","dependencies":\[\]\} -->/);
+  });
+
+  it('powód nie zamyka komentarza HTML, a uszkodzony blok odpada', () => {
+    const block = blockedReasonBlock({ stage: 'queue', reason: 'czeka --> <!-- x\n  na #38', at });
+    assert.equal((block.match(/-->/g) ?? []).length, 1);
+    assert.deepEqual(parseBlockedReasons(block), [{ stage: 'queue', reason: 'czeka --> <!-- x na #38', at }]);
+    assert.deepEqual(parseBlockedReasons('<!-- factory:blocked-reason {"stage":"plan"} -->\n<!-- factory:blocked-reason {zły} -->'), []);
+  });
+
+  it('każdy workflow, który dodaje `blocked`, składa blok tym samym filtrem jq, a parser go czyta', () => {
+    const dir = join(ROOT, '.github/workflows');
+    const filters = new Set<string>();
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.yml'))) {
+      const text = readFileSync(join(dir, file), 'utf8');
+      const adds = (text.match(/--add-label blocked\b/g) ?? []).length;
+      const found = [...text.matchAll(/jq -rn --arg s \w+ --arg r "\$\w+" '([^']*factory:blocked-reason[^']*)'/g)].map((m) => m[1]!);
+      // Pytanie planu: powód niesie komentarz planu (planComment), a workflow dodaje tylko etykiety.
+      const viaPlan = file === 'plan.yml' ? 1 : 0;
+      assert.equal(found.length, adds - viaPlan, `${file}: blok przy każdym dodaniu blocked`);
+      for (const f of found) filters.add(f);
+    }
+    assert.equal(filters.size, 1, 'jeden filtr we wszystkich workflowach');
+    const reason = 'Zależność #38 jest <zamknięta>\n  bez merge’a. -->';
+    const out = spawnSync('jq', ['-rn', '--arg', 's', 'queue', '--arg', 'r', reason, [...filters][0]!], { encoding: 'utf8' });
+    assert.equal(out.status, 0, out.stderr);
+    assert.equal((out.stdout.match(/-->/g) ?? []).length, 1, 'treść nie zamyka komentarza HTML');
+    const [parsed] = parseBlockedReasons(out.stdout);
+    assert.equal(parsed?.stage, 'queue');
+    assert.equal(parsed?.reason, 'Zależność #38 jest <zamknięta> bez merge’a. -->');
   });
 });
 

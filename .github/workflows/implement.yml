@@ -550,6 +550,7 @@ jobs:
           fi
           printf '<!-- factory:blocked -->\n**Implementer nie dokończył zadania:** %s\n\n%s\n\nLog: %s\n' "$REASON" "$NEXT" "$RUN" > body.md
           if [ -n "${LINE//[[:space:]]/}" ]; then printf '\n%s\n' "$LINE" >> body.md; fi
+          printf '\n%s\n' "$(jq -rn --arg s implement --arg r "$REASON" '{stage: $s, reason: ($r | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")), at: (now | todate)} | tojson | gsub("<"; "\\u003c") | gsub(">"; "\\u003e") | "<!-- factory:blocked-reason \(.) -->"')" >> body.md
           # Koszt sesji, która skończyła się blokadą: bez PR nie trafiłby do dziennika.
           if [ "$(jq 'if type == "array" then length else 0 end' <<<"${USAGE:-[]}" 2>/dev/null)" -gt 0 ] 2>/dev/null; then
             printf '\n<!-- factory:usage %s -->\n' "$(jq -c . <<<"$USAGE")" >> body.md
@@ -628,7 +629,10 @@ jobs:
           else
             BODY="Etap implementacji się nie udał (implementer albo publikacja PR). Szczegóły w logu: $RUN"
           fi
-          gh issue comment "$ISSUE" --body "$BODY"
+          REASON=${BODY%% Log: *}
+          REASON=${REASON%% Szczegóły w logu: *}
+          BLOCK=$(jq -rn --arg s implement --arg r "$REASON" '{stage: $s, reason: ($r | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")), at: (now | todate)} | tojson | gsub("<"; "\\u003c") | gsub(">"; "\\u003e") | "<!-- factory:blocked-reason \(.) -->"')
+          gh issue comment "$ISSUE" --body "$(printf '%s\n\n%s' "$BODY" "$BLOCK")"
           if [ -n "$PR" ]; then gh pr comment "$PR" --body "$BODY" || true; fi
           gh workflow run "$WORKFLOW" --ref "$(gh api "repos/$GH_REPO" --jq .default_branch)" -f stage=queue \
             || echo "::warning::Nie udało się uruchomić kolejki; ruszy przy dziennym przeglądzie."
