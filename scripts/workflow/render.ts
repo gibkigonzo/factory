@@ -142,6 +142,41 @@ const oneLine = (text: string) => inert(text.replace(/\s+/g, ' ').trim());
  * Pytania do właściciela z opcjami i rekomendacją, jak w zgłoszeniu u człowieka: właściciel odpowiada jednym
  * komentarzem (`command`, np. `/plan 1B`), a reszta taśmy w tym czasie pracuje dalej.
  */
+/**
+ * Pytanie taśmy do właściciela jako blok dla narzędzi: w komentarzu planu (`stage: plan`) i w komentarzu blokady
+ * implementera (`stage: implement`). `command` to komenda odpowiedzi (`/plan` albo `/change`), `recommended` liczy od 1.
+ */
+export interface QuestionData {
+  stage: string;
+  command: string;
+  questions: Question[];
+  at: string;
+}
+
+const QUESTION_BLOCK = /<!-- factory:question (\{.*?\}) -->/gs;
+
+export function questionBlock(data: QuestionData): string {
+  const questions = data.questions.map((q) => ({ question: q.question, options: q.options, recommended: q.recommended }));
+  return `<!-- factory:question ${safeJson({ ...data, questions })} -->`;
+}
+
+export function parseQuestions(text: string): QuestionData[] {
+  return [...text.matchAll(QUESTION_BLOCK)].flatMap((m) => {
+    try {
+      const value = JSON.parse(m[1]!) as Partial<QuestionData>;
+      const valid =
+        typeof value.stage === 'string' &&
+        typeof value.command === 'string' &&
+        typeof value.at === 'string' &&
+        Array.isArray(value.questions) &&
+        value.questions.every((q) => typeof q?.question === 'string' && Array.isArray(q.options) && typeof q.recommended === 'number');
+      return valid ? [value as QuestionData] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 export function questionLines(questions: readonly Question[], command: string): string[] {
   if (questions.length === 0) return [];
   const many = questions.length > 1;
@@ -211,7 +246,9 @@ export function planComment(
   if (replies.length) lines.push('', ...replies);
   const decisions = decisionLines(plan);
   if (decisions.length) lines.push('', ...decisions);
-  if (plan.questions?.length) lines.push('', ...questionLines(plan.questions, '/plan'));
+  if (plan.questions?.length) {
+    lines.push('', ...questionLines(plan.questions, '/plan'), '', questionBlock({ stage: 'plan', command: '/plan', questions: plan.questions, at }));
+  }
   if (plan.sub_issues?.length) lines.push('', '**Proponowany podział:**', ...plan.sub_issues.map((s) => `- ${s.title}`));
   const cases = caseLines(plan);
   if (cases.length) lines.push('', ...cases);
