@@ -35,12 +35,12 @@ import type { ArchitectureOutput } from '../quality/architecture.ts';
 import type { SourceFile } from '../quality/duplicates.ts';
 import type { Dependency } from './dependencies.ts';
 import { nextRound, noChangeComment, roundComment } from './loop.ts';
-import { admit, closedDependencies, gate, queueState, release } from './queue.ts';
+import { admit, closedDependencies, splitDependencies, gate, queueState, release } from './queue.ts';
 import { followUpPlan, parseFollowUps } from './followup.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 import type { PanelSummary } from './report.ts';
 import { compareScreenshots, galleryComment, runScreenshots, unchangedVerdict, visualSummary, writeGallery } from './screenshots.ts';
-import { parseDependencies, parseSpec } from './spec.ts';
+import { parseDependencies, parseSpec, resolveSplitDependencies } from './spec.ts';
 import { isStage, parseUsageBlocks, parseUsageList, readUsage, sessionError, sessionStarted, STAGES, sumUsage } from './usage.ts';
 import type { Usage } from './usage.ts';
 
@@ -332,6 +332,13 @@ function run(command: string | undefined, rest: string[]): string {
     }
     case 'queue-deps':
       return closedDependencies(required(v.raw, '--raw')).join('\n');
+    case 'split-body': {
+      // Spec podzadania z tytułami rodzeństwa w „Zależy od” zamienionymi na numery już założonych podzadań.
+      const created = (optionalJson(required(v.raw, '--raw')) as Record<string, number> | undefined) ?? {};
+      return resolveSplitDependencies(readFileSync(required(v.file, '--file'), 'utf8'), created);
+    }
+    case 'queue-split-deps':
+      return splitDependencies(required(v.raw, '--raw')).join('\n');
     case 'queue-release':
       return JSON.stringify(release(queueState(required(v.raw, '--raw')), limit(v)));
     case 'find-plan':

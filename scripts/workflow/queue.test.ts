@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { admit, closedDependencies, gate, queueState, release } from './queue.ts';
+import { admit, closedDependencies, gate, queueState, release, splitDependencies } from './queue.ts';
 import type { QueueState, WaitingTask } from './queue.ts';
 import { planComment } from './render.ts';
 
@@ -12,6 +12,44 @@ const task = (issue: number, ...files: string[]) => ({ issue, files });
 const planned = (issue: number, ...files: string[]): WaitingTask => ({ issue, files, planned: true, approved: false, dependsOn: [] });
 const unplanned = (issue: number, ...dependsOn: number[]): WaitingTask => ({ issue, files: [], planned: false, approved: false, dependsOn });
 const queue = (state: Partial<QueueState>): QueueState => ({ active: [], waiting: [], planning: [], dependencies: {}, ...state });
+
+describe('zależność od zadania podzielonego', () => {
+  it('czeka na wszystkie podzadania: w drodze, gdy któreś jest otwarte; zrobione, gdy wszystkie scalone albo zamknięte', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory-split-'));
+    try {
+      const labels = (...names: string[]) => names.map((name) => ({ name }));
+      writeFileSync(join(dir, 'issues.json'), JSON.stringify([
+        { number: 42, labels: labels('split') },
+        { number: 43, labels: labels('queued'), body: '## Zależy od: #42' },
+        { number: 68, labels: labels('ready'), body: '## Zależy od: #67' },
+        { number: 50, labels: labels('split') }, // podzielone, ale nikt od niego nie zależy
+      ]));
+      writeFileSync(join(dir, 'closed.json'), '[]');
+      writeFileSync(join(dir, 'open.json'), '[]');
+      const pr = (issue: number, state: string) => ({ number: 100 + issue, state, headRefName: `factory/${issue}-x`, isCrossRepository: false });
+      writeFileSync(join(dir, 'prs.json'), JSON.stringify([pr(67, 'MERGED')]));
+      assert.deepEqual(splitDependencies(dir), [42], 'podzadania pobiera się tylko dla podzielonych, od których coś zależy');
+      assert.equal(queueState(dir).dependencies[42], 'dropped', 'bez listy podzadań: blokada z prośbą o decyzję, jak dotąd');
+
+      mkdirSync(join(dir, 'subs'));
+      writeFileSync(join(dir, 'subs', '42.json'), JSON.stringify([
+        { number: 67, state: 'closed', state_reason: 'completed' },
+        { number: 68, state: 'open', state_reason: null },
+        { number: 69, state: 'closed', state_reason: 'completed' },
+      ]));
+      assert.equal(queueState(dir).dependencies[42], 'open', '#68 jeszcze w drodze');
+      writeFileSync(join(dir, 'prs.json'), JSON.stringify([pr(67, 'MERGED'), pr(68, 'MERGED')]));
+      assert.equal(queueState(dir).dependencies[42], 'done', 'wszystkie podzadania scalone albo zamknięte jako zrobione');
+      writeFileSync(join(dir, 'subs', '42.json'), JSON.stringify([
+        { number: 67, state: 'closed', state_reason: 'completed' },
+        { number: 70, state: 'closed', state_reason: 'not_planned' },
+      ]));
+      assert.equal(queueState(dir).dependencies[42], 'dropped', 'podzadanie odrzucone: decyzja właściciela');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('kolejka zadań', () => {
   it('rusza w limicie WIP i bez wspólnych plików', () => {

@@ -175,6 +175,17 @@ export function closedDependencies(dir: string): number[] {
 }
 
 /**
+ * Otwarte zadania podzielone przez planera (`split`), od których zależą inne otwarte issue. Zależność od nich znaczy
+ * zależność od ich podzadań, więc workflow pobiera listę podzadań do `subs/<numer>.json`.
+ */
+export function splitDependencies(dir: string): number[] {
+  const open = read<RawIssue[]>(join(dir, 'issues.json'), []);
+  const split = new Set(open.filter((i) => labelsOf(i).includes('split')).map((i) => i.number));
+  const deps = open.flatMap((i) => parseDependencies(i.body ?? '', i.number)).filter((n) => split.has(n));
+  return [...new Set(deps)].sort((a, b) => a - b);
+}
+
+/**
  * Stan kolejki z danych API: `issues.json` (otwarte issue z etykietami i treścią), `prs.json` (PR-y, wszystkie stany),
  * `open.json` (otwarte PR-y z plikami), `closed.json` (zamknięte issue z sekcji „Zależy od”) i `comments/<issue>.json`
  * (komentarze z planem). Issue z planem bez PR jest w toku (implementacja trwa); issue, którego PR-y są tylko
@@ -188,21 +199,31 @@ export function queueState(dir: string, skip?: number): QueueState {
   const closed = read<RawClosedIssue[]>(join(dir, 'closed.json'), []);
   const state: QueueState = { active: [], waiting: [], planning: [], dependencies: {} };
 
-  for (const issue of all) {
-    for (const n of parseDependencies(issue.body ?? '', issue.number)) {
-      const merged = prs.some((pr) => pr.state === 'MERGED' && issueOfBranch(pr.headRefName) === n);
-      const openIssue = all.find((i) => i.number === n);
-      const closedIssue = closed.find((i) => i.number === n);
-      state.dependencies[n] = merged
-        ? 'done'
-        : openIssue
-          ? labelsOf(openIssue).some((l) => DROPPED.includes(l)) ? 'dropped' : 'open'
-          : closedIssue?.state === 'open'
-            ? 'open'
-            : closedIssue && !['not_planned', 'duplicate'].includes(closedIssue.state_reason ?? '')
-              ? 'done'
-              : 'dropped';
+  // Zadanie podzielone jest zrobione, gdy zrobione są wszystkie jego podzadania (subs/<numer>.json); w drodze, gdy
+  // któreś jest w drodze. Lekcja z aplikacji: zadanie zależne od podzielonego czekało na nie bez końca.
+  const dependencyState = (n: number, depth: number): DependencyState => {
+    if (prs.some((pr) => pr.state === 'MERGED' && issueOfBranch(pr.headRefName) === n)) return 'done';
+    const openIssue = all.find((i) => i.number === n);
+    if (openIssue) {
+      const labels = labelsOf(openIssue);
+      if (labels.includes('split') && depth < 3) {
+        const subs = read<RawClosedIssue[]>(join(dir, 'subs', `${n}.json`), []);
+        if (subs.length === 0) return 'dropped';
+        const states = subs.map((sub) => {
+          if (all.some((i) => i.number === sub.number)) return dependencyState(sub.number, depth + 1);
+          if (prs.some((pr) => pr.state === 'MERGED' && issueOfBranch(pr.headRefName) === sub.number)) return 'done';
+          return sub.state === 'open' ? 'open' : ['not_planned', 'duplicate'].includes(sub.state_reason ?? '') ? 'dropped' : 'done';
+        });
+        return states.includes('open') ? 'open' : states.includes('dropped') ? 'dropped' : 'done';
+      }
+      return labels.some((l) => DROPPED.includes(l)) ? 'dropped' : 'open';
     }
+    const closedIssue = closed.find((i) => i.number === n);
+    if (closedIssue?.state === 'open') return 'open';
+    return closedIssue && !['not_planned', 'duplicate'].includes(closedIssue.state_reason ?? '') ? 'done' : 'dropped';
+  };
+  for (const issue of all) {
+    for (const n of parseDependencies(issue.body ?? '', issue.number)) state.dependencies[n] = dependencyState(n, 0);
   }
 
   for (const issue of all) {
