@@ -97,7 +97,9 @@ jobs:
           if [ "$ACTION" = blocked ]; then
             gh label create blocked --force >/dev/null
             gh issue edit "$ISSUE" --add-label blocked >/dev/null
-            gh issue comment "$ISSUE" --body "$REASON"
+            # Powód blokady także jako blok dla narzędzi (README, „Formaty dla narzędzi”).
+            BLOCK=$(jq -rn --arg s queue --arg r "$REASON" '{stage: $s, reason: ($r | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")), at: (now | todate)} | tojson | gsub("<"; "\\u003c") | gsub(">"; "\\u003e") | "<!-- factory:blocked-reason \(.) -->"')
+            gh issue comment "$ISSUE" --body "$(printf '%s\n\n%s' "$REASON" "$BLOCK")"
           else
             gh label create queued --force >/dev/null
             gh issue edit "$ISSUE" --add-label queued >/dev/null

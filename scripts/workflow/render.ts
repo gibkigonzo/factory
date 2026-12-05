@@ -46,6 +46,45 @@ export function parseLineProblems(text: string): LineProblem[] {
 }
 
 /**
+ * Powód blokady zadania: każdy komentarz, z którym taśma dodaje etykietę `blocked`, ma ten blok, żeby narzędzia
+ * (np. aplikacja do prowadzenia projektów) pokazały powód bez zgadywania z treści. `stage`: `queue`, `plan` albo `implement`.
+ * Workflowy bez skryptów fabryki składają go w `jq` tak samo jak `blockedReasonBlock`.
+ */
+export interface BlockedReason {
+  stage: string;
+  reason: string;
+  at: string;
+}
+
+const BLOCKED_BLOCK = /<!-- factory:blocked-reason (\{.*?\}) -->/gs;
+
+export function blockedReasonBlock(blocked: BlockedReason): string {
+  return `<!-- factory:blocked-reason ${safeJson({ ...blocked, reason: blocked.reason.replace(/\s+/g, ' ').trim() })} -->`;
+}
+
+export function parseBlockedReasons(text: string): BlockedReason[] {
+  return [...text.matchAll(BLOCKED_BLOCK)].flatMap((m) => {
+    try {
+      const value = JSON.parse(m[1]!) as Partial<BlockedReason>;
+      return typeof value.stage === 'string' && typeof value.reason === 'string' && typeof value.at === 'string'
+        ? [{ stage: value.stage, reason: value.reason, at: value.at }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * Dane planu dla narzędzi: decyzja i nowe zależności do zatwierdzenia (`/approve`). Pełny plan jest w bloku JSON
+ * komentarza, ale jego kształt to wyjście agenta, a ten blok jest kontraktem z README.
+ */
+export function planDataBlock(plan: Plan): string {
+  const dependencies = (plan.dependencies ?? []).map((d) => ({ name: d.name, version: d.version, ...(d.ecosystem ? { ecosystem: d.ecosystem } : {}) }));
+  return `<!-- factory:plan-data ${safeJson({ decision: plan.decision, dependencies })} -->`;
+}
+
+/**
  * Brak wytycznej: agent musiał zgadnąć konwencję projektu, której nie ma w `CLAUDE.md` ani w wytycznych. Taśma
  * zapisuje zgłoszenie w komentarzu, a przegląd instrukcji zbiera je z ostatnich PR i proponuje nową wytyczną.
  */
@@ -93,6 +132,7 @@ interface Plan {
   replies?: { remark: string; reply: string }[];
   questions?: Question[];
   sub_issues?: { title: string }[];
+  dependencies?: { name: string; version: string; ecosystem?: string }[];
 }
 
 const LETTERS = 'ABCDEFGHIJ';
@@ -181,6 +221,11 @@ export function planComment(
   if (plan.decision === 'planned' && waiting) lines.push('', `_${STEER}_`);
   if (plan.line_problem?.trim()) lines.push('', lineProblemBlock({ stage: 'plan', problem: plan.line_problem, at }));
   if (plan.convention_gap?.trim()) lines.push('', conventionGapBlock({ stage: 'plan', gap: plan.convention_gap, at }));
+  if (plan.decision === 'blocked') {
+    const reason = plan.questions?.map((q) => q.question).join(' ') || plan.summary;
+    lines.push('', blockedReasonBlock({ stage: 'plan', reason, at }));
+  }
+  lines.push('', planDataBlock(plan));
   lines.push('', jsonBlock(plan));
   if (usage.length) lines.push('', usageBlock(usage));
   return lines.join('\n');

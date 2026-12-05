@@ -76,7 +76,9 @@ jobs:
               blocked)
                 gh label create blocked --force >/dev/null
                 gh issue edit "$ISSUE" --remove-label queued --add-label blocked >/dev/null
-                gh issue comment "$ISSUE" --body "$(jq -r .reason <<<"$STEP")" >/dev/null
+                REASON=$(jq -r .reason <<<"$STEP")
+                BLOCK=$(jq -rn --arg s queue --arg r "$REASON" '{stage: $s, reason: ($r | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")), at: (now | todate)} | tojson | gsub("<"; "\\u003c") | gsub(">"; "\\u003e") | "<!-- factory:blocked-reason \(.) -->"')
+                gh issue comment "$ISSUE" --body "$(printf '%s\n\n%s' "$REASON" "$BLOCK")" >/dev/null
                 ;;
             esac
           done
