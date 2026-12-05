@@ -20,7 +20,7 @@ import type { CiResult, Implementation } from './evidence.ts';
 import { toJsonSchema } from './jsonschema.ts';
 import { branchName, DENIED_FOR_READERS, implementerTools, pathProblems, READ_ONLY_TOOLS } from './patch.ts';
 import { architecturePrompt, assessPrompt, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
-import { carryAcceptance, latestMarked, lineProblemBlock, parseLineProblems, planComment, PLAN_MARKER, prBody, previousImplementation, PR_MARKER, questionLines } from './render.ts';
+import { carryAcceptance, latestMarked, lineProblemBlock, parseConventionGaps, parseLineProblems, planComment, PLAN_MARKER, prBody, previousImplementation, PR_MARKER, questionLines } from './render.ts';
 import { claudeRuns } from './budget.ts';
 import type { Run } from './budget.ts';
 import { installCommands } from './dependencies.ts';
@@ -28,7 +28,9 @@ import { packageLockChanges, skippedSummary } from './lockfiles.ts';
 import type { SkippedFile } from './lockfiles.ts';
 import { matchesAny } from '../risk/glob.ts';
 import { addedLines, duplicateBlocks, duplicatesReport, introducedBy, repeatedClasses } from '../quality/duplicates.ts';
-import { isDue, newProposals, proposalBody, runComment, TRACKING_BODY, TRACKING_TITLE } from '../quality/architecture.ts';
+import { isDue, newNotes, runComment, TRACKING_BODY, TRACKING_TITLE } from '../quality/architecture.ts';
+import { conventionSignals } from '../quality/conventions.ts';
+import type { RawPull } from '../quality/conventions.ts';
 import type { ArchitectureOutput } from '../quality/architecture.ts';
 import type { SourceFile } from '../quality/duplicates.ts';
 import type { Dependency } from './dependencies.ts';
@@ -116,7 +118,10 @@ function prompt(stage: string | undefined, v: Values): string {
     return reviewPrompt({ ...ctx, agent: required(v.agent, '--agent'), criteria: v.criteria, previousRound: v.previous });
   }
   if (stage === 'assess') return assessPrompt(ctx);
-  if (stage === 'architecture') return architecturePrompt({ ...ctx, max: Number(required(v.limit, '--limit')) });
+  if (stage === 'architecture') {
+    const cfg = optionalJson(join(ctx.work, 'config.json')) as FactoryConfig | undefined;
+    return architecturePrompt({ ...ctx, max: Number(required(v.limit, '--limit')), conventions: cfg?.quality?.conventions_max_issues ?? 0 });
+  }
   throw new UsageError('prompt: etap plan, implement, review, assess albo architecture');
 }
 
@@ -259,6 +264,8 @@ function run(command: string | undefined, rest: string[]): string {
         { ...implementation, acceptance: carryAcceptance(implementation.acceptance, Array.isArray(previous) ? previous : []) },
         [...parseUsageBlocks(before), ...usageFile(v.usage)],
         parseLineProblems(before),
+        undefined,
+        parseConventionGaps(before),
       );
     }
     case 'question-block': {
@@ -390,16 +397,27 @@ function run(command: string | undefined, rest: string[]): string {
       // Przegląd po każdych quality.architecture_every_prs scalonych PR fabryki; --force: uruchomienie ręczne.
       return String(v.force || isDue(Number(required(v.runs, '--runs')), config(v.config).quality.architecture_every_prs));
     case 'architecture-issues': {
-      // Wyjście agenta → propozycje do założenia (JSON Lines: title, body), bez otwartych i najwyżej max_issues.
+      // Wyjście agenta → notatki do założenia (JSON Lines: title, body, label): refaktory i propozycje instrukcji,
+      // bez otwartych i najwyżej tyle, ile pozwalają limity z quality.
       const output = json(required(v.file, '--file')) as ArchitectureOutput;
       const open = (optionalJson(required(v.raw, '--raw')) as { title: string }[] | undefined) ?? [];
-      const proposals = newProposals(output, open.map((i) => i.title), config(v.config).quality.architecture_max_issues);
-      return proposals.map((p) => JSON.stringify({ title: p.title, body: proposalBody(p) })).join('\n');
+      const q = config(v.config).quality;
+      const notes = newNotes(output, open.map((i) => i.title), { refactors: q.architecture_max_issues, conventions: q.conventions_max_issues });
+      return notes.map((n) => JSON.stringify(n)).join('\n');
+    }
+    case 'conventions-signals': {
+      // Sygnały dla przeglądu instrukcji z ostatnich scalonych PR fabryki (--raw: PR z komentarzami PR i issue).
+      const cfg = config(v.config);
+      const pulls = (optionalJson(required(v.raw, '--raw')) as RawPull[] | undefined) ?? [];
+      const claudeLines = existsSync('CLAUDE.md') ? readFileSync('CLAUDE.md', 'utf8').split('\n').length : 0;
+      const guidelines = cfg.guidelines.map((g) => ({ path: g.path, exists: existsSync(g.path) }));
+      writeFileSync(required(v.out, '--out'), conventionSignals(pulls, { claudeLines, guidelines }));
+      return '';
     }
     case 'architecture-comment': {
       // Komentarz przeglądu w issue „Przegląd architektury”, z kosztem dla dziennika.
       const output = optionalJson(required(v.file, '--file')) as ArchitectureOutput | undefined;
-      const created = ((optionalJson(required(v.raw, '--raw')) as { number: number; title: string }[] | undefined) ?? []);
+      const created = (optionalJson(required(v.raw, '--raw')) as { number: number; title: string; label?: string }[] | undefined) ?? [];
       const summary = output?.summary ?? 'Przegląd nie dał wyniku: agent nie zwrócił poprawnego JSON albo nie wystartował.';
       return runComment({ merged: Number(required(v.runs, '--runs')), summary, created, usage: usageFile(v.usage) });
     }

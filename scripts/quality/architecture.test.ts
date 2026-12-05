@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 import { parseOutput } from '../agents/output.ts';
 import { parseUsageBlocks } from '../workflow/usage.ts';
 import type { Usage } from '../workflow/usage.ts';
-import { ARCHITECTURE_MARKER, isDue, newProposals, proposalBody, REFACTOR_MARKER, runComment } from './architecture.ts';
+import { ARCHITECTURE_MARKER, isDue, newNotes, newProposals, proposalBody, REFACTOR_MARKER, runComment } from './architecture.ts';
+import { CONVENTIONS_MARKER } from './conventions.ts';
+import type { ConventionProposal } from './conventions.ts';
 import type { ArchitectureOutput, Proposal } from './architecture.ts';
 
 const proposal = (title: string): Proposal => ({
@@ -66,5 +68,32 @@ describe('przegląd architektury', () => {
     const bad = parseOutput('architecture', JSON.stringify({ summary: 'S', proposals: [noPlaces] }), 'a.json');
     assert.equal(bad.ok, false);
     assert.ok(!bad.ok && bad.errors.some((e) => e.includes('places')));
+  });
+
+  it('notatki: refaktory i propozycje instrukcji z osobnymi limitami i etykietami, bez otwartych tytułów', () => {
+    const convention = (title: string): ConventionProposal => ({ title, signals: ['#4 /change: typy w types.ts'], target: 'docs/types.md', paths: ['src/**/*.ts'], text: '- Typy obok modułu.' });
+    const output: ArchitectureOutput = {
+      summary: 'S',
+      proposals: [proposal('A'), proposal('B')],
+      conventions: [convention('Wytyczne typów'), convention('Wytyczne nazw plików'), convention('Wytyczne testów')],
+    };
+    const notes = newNotes(output, ['wytyczne nazw plikow'], { refactors: 1, conventions: 2 });
+    assert.deepEqual(notes.map((n) => [n.title, n.label]), [['A', 'refactor'], ['Wytyczne typów', 'conventions'], ['Wytyczne testów', 'conventions']]);
+    assert.ok(notes[1]!.body.startsWith(CONVENTIONS_MARKER));
+    assert.deepEqual(newNotes({ summary: 'S', proposals: [] }, [], { refactors: 3, conventions: 2 }), [], 'stare wyjście bez conventions');
+  });
+
+  it('komentarz przeglądu rozdziela refaktory i instrukcje', () => {
+    const comment = runComment({ merged: 5, summary: 'S', created: [{ number: 1, title: 'A', label: 'refactor' }, { number: 2, title: 'Wytyczne typów', label: 'conventions' }], usage: [] });
+    assert.match(comment, /propozycje refaktoru[^\n]*:\n\n- #1 A/);
+    assert.match(comment, /propozycje instrukcji[^\n]*:\n\n- #2 Wytyczne typów/);
+    assert.match(runComment({ merged: 5, summary: 'S', created: [], usage: [] }), /Brak nowych propozycji instrukcji\./);
+  });
+
+  it('schemat przyjmuje propozycje instrukcji i odrzuca je bez pliku docelowego', () => {
+    const c = { title: 'T', signals: ['#1'], target: 'docs/t.md', paths: [], text: 'x' };
+    assert.equal(parseOutput('architecture', JSON.stringify({ summary: 'S', proposals: [], conventions: [c] }), 'a.json').ok, true);
+    const { target: _target, ...noTarget } = c;
+    assert.equal(parseOutput('architecture', JSON.stringify({ summary: 'S', proposals: [], conventions: [noTarget] }), 'a.json').ok, false);
   });
 });

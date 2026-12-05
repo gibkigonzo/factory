@@ -171,6 +171,7 @@ export const SCHEMA: Extract<Spec, { kind: 'object' }> = {
         repeated_classes: positive,
         architecture_every_prs: positive,
         architecture_max_issues: positive,
+        conventions_max_issues: positive,
         ignore: { kind: 'list', item: qualityIgnore },
       },
     },
@@ -209,6 +210,7 @@ export const BASE_ONLY: Record<string, string> = {
   'quality.repeated_classes': 'progi powtórzeń ustala warstwa base; ścieżkę wyłączysz w quality.ignore',
   'quality.architecture_every_prs': 'częstotliwość przeglądu architektury ustala warstwa base',
   'quality.architecture_max_issues': 'limit propozycji przeglądu architektury ustala warstwa base',
+  'quality.conventions_max_issues': 'limit propozycji przeglądu instrukcji ustala warstwa base',
 };
 
 /** Pola presetu języka lub frameworka. */
@@ -241,6 +243,7 @@ export const REQUIRED: Record<LayerKind, readonly string[]> = {
     'quality.repeated_classes',
     'quality.architecture_every_prs',
     'quality.architecture_max_issues',
+    'quality.conventions_max_issues',
     'wip_limit',
     'daily_runs',
   ],
@@ -330,6 +333,7 @@ export interface FactoryConfig {
     repeated_classes: number;
     architecture_every_prs: number;
     architecture_max_issues: number;
+    conventions_max_issues: number;
     ignore: { path: string; reason: string }[];
   };
   wip_limit: number;

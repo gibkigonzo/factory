@@ -76,15 +76,21 @@ export function planPrompt(ctx: PromptContext): string {
   ].join('\n\n');
 }
 
-export function architecturePrompt(ctx: PromptContext & { max: number }): string {
+export function architecturePrompt(ctx: PromptContext & { max: number; conventions?: number }): string {
+  const conventions = ctx.conventions ?? 0;
   return [
     body('skills/architect/SKILL.md'),
     task([
       `Raport powtórzeń z całego repo (skrypt fabryki): \`${ctx.work}/duplicates.md\`.`,
       `Ostatnie scalone PR fabryki z listą zmienionych plików: \`${ctx.work}/recent.md\`.`,
-      `Otwarte propozycje refaktoru, których nie powtarzasz: \`${ctx.work}/open.md\`.`,
+      `Otwarte notatki (propozycje refaktoru i instrukcji), których nie powtarzasz: \`${ctx.work}/open.md\`.`,
       `\`factory.yml\` złożony z warstw (JSON): \`${ctx.work}/config.json\`. Konwencje projektu są w \`CLAUDE.md\` w katalogu roboczym.`,
-      `Najwyżej ${ctx.max} propozycji.`,
+      `Najwyżej ${ctx.max} propozycji refaktoru.`,
+      ...(conventions && existsSync(`${ctx.work}/conventions.md`)
+        ? [
+            `Sygnały dla przeglądu instrukcji (skrypt fabryki: braki wytycznych zgłoszone przez agentów, polecenia \`/change\` właściciela, uwagi rund poprawek, rozmiar \`CLAUDE.md\` i lista wytycznych): \`${ctx.work}/conventions.md\`. Najwyżej ${conventions} propozycji instrukcji w \`conventions\`.`,
+          ]
+        : ['Przeglądu instrukcji w tym uruchomieniu nie ma: `conventions` zostaw puste.']),
     ]),
   ].join('\n\n');
 }

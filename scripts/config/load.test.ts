@@ -150,6 +150,7 @@ describe('powtórzenia w kodzie', () => {
       repeated_classes: 6,
       architecture_every_prs: 5,
       architecture_max_issues: 3,
+      conventions_max_issues: 2,
       ignore: [],
     });
     const ignored = loadConfig(`${MINIMAL}quality:\n  ignore:\n    - path: src/components/ui/**\n      reason: komponenty biblioteki\n`, 'factory.yml');

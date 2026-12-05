@@ -96,6 +96,7 @@ export const PLAN_SPEC: Spec = {
       item: { kind: 'object', fields: { title: text, body: text }, required: ['title', 'body'] },
     },
     line_problem: text,
+    convention_gap: text,
   },
   required: ['decision', 'summary', 'size', 'files', 'expected_level', 'acceptance', 'assumptions'],
 };
@@ -114,6 +115,7 @@ export const IMPLEMENTATION_SPEC: Spec = {
     acceptance: { kind: 'list', item: CRITERION },
     assumptions: texts,
     line_problem: text,
+    convention_gap: text,
   },
   required: ['issue', 'status', 'bugfix', 'acceptance', 'assumptions'],
 };
@@ -135,6 +137,14 @@ export const ARCHITECTURE_SPEC: Spec = {
           size: { kind: 'object', fields: { lines: count, files: count }, required: ['lines', 'files'] },
         },
         required: ['title', 'problem', 'proposal', 'places', 'size'],
+      },
+    },
+    conventions: {
+      kind: 'list',
+      item: {
+        kind: 'object',
+        fields: { title: text, signals: texts, target: text, paths: texts, text },
+        required: ['title', 'signals', 'target', 'paths', 'text'],
       },
     },
     line_problem: text,

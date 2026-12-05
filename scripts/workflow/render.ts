@@ -45,6 +45,35 @@ export function parseLineProblems(text: string): LineProblem[] {
   });
 }
 
+/**
+ * Brak wytycznej: agent musiał zgadnąć konwencję projektu, której nie ma w `CLAUDE.md` ani w wytycznych. Taśma
+ * zapisuje zgłoszenie w komentarzu, a przegląd instrukcji zbiera je z ostatnich PR i proponuje nową wytyczną.
+ */
+export interface ConventionGap {
+  stage: string;
+  gap: string;
+  at: string;
+}
+
+const GAP_BLOCK = /<!-- factory:convention-gap (\{.*?\}) -->/gs;
+
+export function conventionGapBlock(gap: ConventionGap): string {
+  return [`**📐 Brak wytycznej:** ${inert(gap.gap.replace(/\s+/g, ' ').trim())}`, '', `<!-- factory:convention-gap ${safeJson(gap)} -->`].join('\n');
+}
+
+export function parseConventionGaps(text: string): ConventionGap[] {
+  return [...text.matchAll(GAP_BLOCK)].flatMap((m) => {
+    try {
+      const value = JSON.parse(m[1]!) as Partial<ConventionGap>;
+      return typeof value.stage === 'string' && typeof value.gap === 'string' && typeof value.at === 'string'
+        ? [{ stage: value.stage, gap: value.gap, at: value.at }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 const DECISIONS: Record<string, string> = {
   planned: 'plan gotowy, implementer rusza',
   blocked: 'potrzebna Twoja decyzja',
@@ -55,6 +84,7 @@ interface Plan {
   decision: string;
   summary: string;
   line_problem?: string;
+  convention_gap?: string;
   details?: string;
   expected_level: string;
   size: { lines: number; files: number };
@@ -150,6 +180,7 @@ export function planComment(
   // Okno na dyskusję o planie jest wtedy, gdy plan czeka; plan, który od razu idzie do implementera, poprawia /change w PR.
   if (plan.decision === 'planned' && waiting) lines.push('', `_${STEER}_`);
   if (plan.line_problem?.trim()) lines.push('', lineProblemBlock({ stage: 'plan', problem: plan.line_problem, at }));
+  if (plan.convention_gap?.trim()) lines.push('', conventionGapBlock({ stage: 'plan', gap: plan.convention_gap, at }));
   lines.push('', jsonBlock(plan));
   if (usage.length) lines.push('', usageBlock(usage));
   return lines.join('\n');
@@ -160,10 +191,11 @@ export function planComment(
  * previousProblems: problemy taśmy zgłoszone w poprzednich rundach; zostają w opisie, żeby dziennik ich nie zgubił.
  */
 export function prBody(
-  implementation: Implementation & { summary?: string; line_problem?: string },
+  implementation: Implementation & { summary?: string; line_problem?: string; convention_gap?: string },
   usage: readonly Usage[] = [],
   previousProblems: readonly LineProblem[] = [],
   at = new Date().toISOString(),
+  previousGaps: readonly ConventionGap[] = [],
 ): string {
   const lines = [PR_MARKER, `Closes #${implementation.issue}`, ''];
   if (implementation.summary) lines.push(implementation.summary.trim(), '');
@@ -172,6 +204,9 @@ export function prBody(
   const problems = [...previousProblems];
   if (implementation.line_problem?.trim()) problems.push({ stage: 'implement', problem: implementation.line_problem, at });
   for (const problem of problems) lines.push('', lineProblemBlock(problem));
+  const gaps = [...previousGaps];
+  if (implementation.convention_gap?.trim()) gaps.push({ stage: 'implement', gap: implementation.convention_gap, at });
+  for (const gap of gaps) lines.push('', conventionGapBlock(gap));
   lines.push('', 'Zmianę przygotował implementer fabryki. Ocena ryzyka pojawi się po recenzji.', '', jsonBlock(implementation));
   if (usage.length) lines.push('', usageBlock(usage));
   return lines.join('\n');
