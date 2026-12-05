@@ -461,6 +461,8 @@ describe('workflowy fabryki', () => {
     assert.deepEqual(plan.needs, ['guard', 'spec']);
     assert.match(String(plan.if), /needs\.spec\.outputs\.ok == 'true'/);
     assert.match(workflows.plan!.text, /--add-label split\n[\s\S]*--remove-label idea/);
+    assert.match(workflows.plan!.text, /split-body --file sub\.raw\.md --raw created\.json > sub\.md\n\s*URL=\$\(gh issue create/, 'podzadania po kolei, z numerami rodzeństwa w „Zależy od”');
+    assert.match(readFileSync(new URL('./queue-raw.sh', import.meta.url), 'utf8'), /queue-split-deps --raw "\$RAW"[\s\S]*sub_issues/, 'kolejka zna podzadania zadań podzielonych');
   });
 
   it('/split za późno, gdy taśma już planuje albo realizuje zadanie', () => {

@@ -13,7 +13,7 @@ import { branchName, implementerTools, pathProblems } from './patch.ts';
 import { assessPrompt, changedFiles, guidelinesTask, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
 import { latestMarked, lineProblemBlock, parseLineProblems, planComment, PLAN_MARKER, prBody, questionLines } from './render.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
-import { parseDependencies, parseSpec } from './spec.ts';
+import { parseDependencies, parseSpec, resolveSplitDependencies } from './spec.ts';
 import { configWith, fullEvidence } from '../risk/fixtures.ts';
 import type { Assessment } from '../risk/types.ts';
 
@@ -46,6 +46,14 @@ describe('spec z issue', () => {
   it('zależności z sekcji „Zależy od”: numery issue bez powtórzeń i bez siebie', () => {
     assert.deepEqual(parseDependencies(`${SPEC}\n## Projekt: a/b\n\n## Zależy od: #12, #3 i #12 (odczyt formatów), #7\n`, 7), [3, 12]);
     assert.deepEqual(parseDependencies(SPEC), []);
+  });
+
+  it('podział: tytuły rodzeństwa w „Zależy od” zamienia na numery, także tytuły z przecinkiem i „i”', () => {
+    const created = { 'Dane tablicy zadań projektu': 67, 'Ekran tablicy zadań: kolumny, menu kolumn i nagłówek': 68 };
+    assert.match(resolveSplitDependencies('## Cel\nx\n\n## Zależy od: Ekran tablicy zadań: kolumny, menu kolumn i nagłówek\n', created), /## Zależy od: #68\n/);
+    assert.deepEqual(parseDependencies(resolveSplitDependencies('## Zależy od: #55, „Dane tablicy zadań projektu”', created)), [55, 67]);
+    assert.equal(resolveSplitDependencies('## Zależy od: Coś spoza podziału', created), '## Zależy od: Coś spoza podziału', 'nieznany wpis zostaje');
+    assert.equal(resolveSplitDependencies('## Cel\nbez zależności', created), '## Cel\nbez zależności');
     assert.deepEqual(parseDependencies('Zależy od: #3 w zwykłym zdaniu'), [], 'tylko nagłówek sekcji');
   });
 });

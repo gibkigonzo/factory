@@ -34,6 +34,28 @@ export function parseDependencies(body: string, self?: number): number[] {
   return [...new Set(numbers)].sort((a, b) => a - b);
 }
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Spec podzadania z podziału: planer nie zna jeszcze numerów rodzeństwa, więc w „Zależy od” pisze jego tytuły.
+ * Workflow zakłada podzadania po kolei i tu podmienia znane tytuły (`created`: tytuł → numer) na `#N`, od
+ * najdłuższego, bo tytuł może zawierać przecinek albo „i”. Numery i nieznane wpisy zostają.
+ * Lekcja z aplikacji: dwa podziały zostawiły zależności tytułami, których kolejka nie czyta.
+ */
+export function resolveSplitDependencies(body: string, created: Record<string, number>): string {
+  const titles = Object.entries(created)
+    .filter(([title]) => title.trim())
+    .sort(([a], [b]) => b.length - a.length);
+  return body.replace(DEPENDS, (line: string, rest: string) => {
+    let deps = rest;
+    for (const [title, n] of titles) {
+      const pattern = new RegExp(`[„"\`*]*${escapeRegExp(title.trim()).replace(/\s+/g, '\\s+')}[”"\`*]*`, 'gi');
+      deps = deps.replace(pattern, `#${n}`);
+    }
+    return line.slice(0, line.length - rest.length) + deps;
+  });
+}
+
 export function parseSpec(body: string): IssueSpec {
   const acceptance: string[] = [];
   let inside = false;

@@ -60,7 +60,7 @@ Ostatnia wiadomość to jeden blok JSON. Komentarz z planem i etykiety robi z ni
 }
 ```
 
-- `decision`: `planned` (plan gotowy), `blocked` (wymaga decyzji właściciela; `questions` nie jest puste) albo `split` (za duże; `sub_issues` ma co najmniej dwa issue z polami `title` i `body`, gdzie `body` to pełny spec).
+- `decision`: `planned` (plan gotowy), `blocked` (wymaga decyzji właściciela; `questions` nie jest puste) albo `split` (za duże; `sub_issues` ma co najmniej dwa issue z polami `title` i `body`, gdzie `body` to pełny spec). Podzadania podajesz w kolejności realizacji. Gdy podzadanie zależy od wcześniejszego, w jego sekcji „Zależy od” wpisujesz dokładny tytuł tamtego podzadania (numeru jeszcze nie ma; workflow podmieni tytuł na numer), a zależności całego zadania (`#N`) przepisujesz bez zmian. Zadania, które zależą od dzielonego issue, czekają na wszystkie podzadania same.
 - `summary`: podejście w jednym zdaniu.
 - `details`: opcjonalnie plan dla człowieka w Markdown, najwyżej 10 krótkich punktów, bez powtarzania specu, listy plików i założeń, które komentarz pokazuje osobno.
 - `assumptions`: najwyżej 5, po jednym zdaniu.
