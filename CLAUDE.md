@@ -185,6 +185,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 ### Formaty dla narzędzi (5 grudnia 2026)
 
 - Powód blokady i nowe zależności z planu mają własne bloki (`factory:blocked-reason`, `factory:plan-data`), opisane w README razem z innymi formatami. Każde miejsce, które dodaje etykietę `blocked`, dopisuje blok; workflowy bez skryptów fabryki składają go tym samym filtrem `jq`, a test pilnuje, że filtr jest jeden.
+- Pytanie do właściciela też ma blok (`factory:question`): plan i blokada implementera dopisują go pod tekstem pytania. Lekcja z aplikacji: spec ekranu zadania kazał czytać pytanie „według formatu z README”, a README go nie opisywało.
 - Pełny plan zostaje w bloku JSON komentarza, ale to wyjście agenta, a nie kontrakt. Lekcja z aplikacji: implementer tablicy pominął stopki „nowe zależności: N” i powód blokady z makiety, bo README nie opisywało, skąd je czytać, a powód był tylko wolnym tekstem w kilku różnych komentarzach.
 
 ## Otwarte pytania

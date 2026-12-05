@@ -12,7 +12,7 @@ import { buildEvidence } from './evidence.ts';
 import { toJsonSchema } from './jsonschema.ts';
 import { branchName, implementerTools, pathProblems } from './patch.ts';
 import { assessPrompt, changedFiles, guidelinesTask, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
-import { blockedReasonBlock, latestMarked, lineProblemBlock, parseBlockedReasons, parseLineProblems, planComment, PLAN_MARKER, prBody, questionLines } from './render.ts';
+import { blockedReasonBlock, latestMarked, lineProblemBlock, parseBlockedReasons, parseLineProblems, parseQuestions, planComment, PLAN_MARKER, prBody, questionLines } from './render.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 import { parseDependencies, parseSpec, resolveSplitDependencies } from './spec.ts';
 import { configWith, fullEvidence } from '../risk/fixtures.ts';
@@ -354,6 +354,17 @@ describe('formaty dla narzędzi: powód blokady i dane planu', () => {
     assert.deepEqual(parseBlockedReasons(planComment({ ...base, decision: 'planned' }, undefined, [], undefined, at)), []);
   });
 
+  it('plan z pytaniami niesie blok pytań z opcjami i rekomendacją; treść nie zamyka komentarza HTML', () => {
+    const questions = [
+      { question: 'Który format? -->', options: ['CSV', 'OFX'], recommended: 2 },
+      { question: 'Limit pliku?', options: ['1 MB', '10 MB'], recommended: 1 },
+    ];
+    const comment = planComment({ ...base, decision: 'blocked', questions }, undefined, [], undefined, at);
+    assert.deepEqual(parseQuestions(comment), [{ stage: 'plan', command: '/plan', questions, at }]);
+    assert.deepEqual(parseQuestions(planComment({ ...base, decision: 'planned' })), []);
+    assert.deepEqual(parseQuestions('<!-- factory:question {"stage":"plan","command":"/plan","questions":[{"question":"x"}],"at":"t"} -->'), []);
+  });
+
   it('blok danych planu podaje decyzję i nowe zależności z ekosystemem, bez reszty pól', () => {
     const dependencies = [
       { name: 'papaparse', version: '5.4' },
@@ -523,6 +534,11 @@ describe('teksty publikowane przez workflow', () => {
       writeFileSync(file, JSON.stringify({ status: 'blocked', blocker: 'decyzja', question: { question: 'Dopuścić uprawnienie?', options: ['tak', 'nie'], recommended: 1 } }));
       assert.match(run(['--pr', '']).stdout, /\*\*Pytanie do Ciebie:\*\* Dopuścić uprawnienie\?[\s\S]*`\/plan A`/);
       assert.match(run(['--pr', '21']).stdout, /`\/change A`/);
+      const [before] = parseQuestions(run(['--pr', '']).stdout);
+      assert.equal(before?.stage, 'implement');
+      assert.equal(before?.command, '/plan');
+      assert.deepEqual(before?.questions, [{ question: 'Dopuścić uprawnienie?', options: ['tak', 'nie'], recommended: 1 }]);
+      assert.equal(parseQuestions(run(['--pr', '21']).stdout)[0]?.command, '/change');
       writeFileSync(file, JSON.stringify({ status: 'blocked', blocker: 'brak narzędzia' }));
       assert.equal(run(['--pr', '']).stdout.trim(), '');
     } finally {
