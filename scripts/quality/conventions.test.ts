@@ -8,7 +8,13 @@ import type { RawPull } from './conventions.ts';
 import type { Assessment, Review } from '../risk/types.ts';
 
 const at = '2026-12-05T10:00:00.000Z';
-const docs = { claudeLines: 120, guidelines: [{ path: 'design/guidelines.md', exists: true }, { path: 'docs/types.md', exists: false }] };
+const docs = {
+  claudeLines: 120,
+  guidelines: [
+    { path: 'design/guidelines.md', exists: true, about: 'wygląd i UI', paths: ['src/components/**'] },
+    { path: 'docs/types.md', exists: false },
+  ],
+};
 
 describe('braki wytycznych (convention_gap)', () => {
   it('blok w komentarzu da się odczytać, a treść nie zamknie komentarza HTML', () => {
@@ -50,7 +56,9 @@ describe('sygnały przeglądu instrukcji', () => {
   it('zbiera braki wytycznych bez powtórek, /change od właściciela i uwagi rund; pomija PR bez sygnałów', () => {
     const md = conventionSignals(pulls, docs);
     assert.match(md, /`CLAUDE\.md` projektu ma 120 linii/);
-    assert.match(md, /- `docs\/types\.md` \(pliku nie ma w repo\)/);
+    assert.match(md, /- `design\/guidelines\.md` \(wygląd i UI; ścieżki: `src\/components\/\*\*`\)/);
+    assert.match(md, /dopisujesz do nich, zamiast zakładać nowy plik/);
+    assert.match(md, /- `docs\/types\.md` — pliku nie ma w repo/);
     assert.match(md, /## #12 Ekran projektów/);
     assert.equal(md.match(/brak zasady o typach/g)?.length, 1, 'to samo zgłoszenie raz');
     assert.match(md, /Polecenia właściciela:\n- \/change przyciski mają 32 px/);
@@ -71,6 +79,16 @@ describe('sygnały przeglądu instrukcji', () => {
     assert.match(body, /- #12 implementer: brak zasady/);
     assert.match(body, /guidelines:\n {2}- path: docs\/types\.md\n {4}paths: \["src\/\*\*\/\*\.ts"\]\n {4}about: "Wytyczne typów"/);
     assert.match(body, /> - Typy obok modułu\.\n> - Bez any\./);
+    assert.match(body, /Plik: `docs\/types\.md` \(nowy\)/);
+    assert.match(body, /Nowy wpis w `factory\.yml`/);
     assert.doesNotMatch(conventionBody({ title: 'T', signals: [], target: 'CLAUDE.md', paths: [], text: 'x' }), /guidelines:/);
+  });
+
+  it('dopisanie do istniejącego pliku wytycznych: bez nowego wpisu, chyba że poszerza ścieżki', () => {
+    const add = conventionBody({ title: 'Typy', signals: ['#1'], target: 'docs/types.md', paths: [], text: 'x' }, ['docs/types.md']);
+    assert.match(add, /Plik: `docs\/types\.md` \(istniejący: dopisanie\)/);
+    assert.doesNotMatch(add, /guidelines:/);
+    const widen = conventionBody({ title: 'Typy', signals: ['#1'], target: 'docs/types.md', paths: ['src/**/*.ts'], text: 'x' }, ['docs/types.md']);
+    assert.match(widen, /Ścieżki wpisu w `factory\.yml` po zmianie/);
   });
 });

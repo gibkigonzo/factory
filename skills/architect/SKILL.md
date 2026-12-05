@@ -33,6 +33,15 @@ Instrukcje projektu to `CLAUDE.md` i pliki wytycznych z `guidelines` w `factory.
 3. **Wydzielenie:** sekcja `CLAUDE.md` ze szczegółami dla jednej części kodu (wymiary, wzorce typów, nazwy plików) powinna być plikiem wytycznych z wpisem `guidelines`. W `CLAUDE.md` zostaje jedno zdanie z odsyłaczem.
 4. **Zepsuty odsyłacz:** wpis `guidelines` bez pliku w repo albo plik wytycznych, do którego `CLAUDE.md` nie odsyła.
 
+**Najpierw szukasz, gdzie zasada już jest albo pasuje.** Zanim zaproponujesz cokolwiek, przeszukujesz (Grep, Read) `CLAUDE.md`, pliki z `guidelines` i inne dokumenty projektu (np. `docs/`, `design/*.md`, README). Wybierasz pierwszą pasującą drogę:
+
+1. Zasada już jest, ale agenci jej nie stosują: proponujesz doprecyzowanie istniejącego zdania albo poszerzenie `paths` jego wpisu, nie nową zasadę.
+2. Jest plik wytycznych, którego zakres (`about` i `paths`) obejmuje ten obszar: dopisujesz zasadę do niego. `target` to ten plik, a `paths` zostawiasz puste, chyba że trzeba poszerzyć ścieżki wpisu.
+3. Zasada dotyczy całego projektu, np. nazewnictwa w każdym pliku: dopisujesz ją do `CLAUDE.md`.
+4. Dopiero gdy żaden plik nie obejmuje obszaru, a zasad dla niego jest kilka albo będzie ich więcej: nowy plik wytycznych z wpisem `guidelines`. Pojedyncza zasada nie uzasadnia nowego pliku.
+
+W `signals` albo na początku `text` piszesz, który z tych przypadków zachodzi i gdzie zasadę sprawdziłeś.
+
 Jedno zgłoszenie bez powtórzenia to zwykle za mało; wyjątkiem jest `/change` właściciela, które wprost formułuje zasadę ogólną. Nie proponujesz zasad, których sygnały nie pokazują, ani zmian Design Systemu: wymiary i kolory z wytycznych zmienia właściciel w systemie, a Ty proponujesz tylko ich zapisanie w repo. Tekst wytycznej piszesz gotowy do wklejenia, krótko i konkretnie, po polsku.
 
 ## Zasady
@@ -74,5 +83,5 @@ Ostatnia wiadomość to jeden blok JSON. Issue zakłada z niego workflow.
 - `summary`: stan architektury w jednym lub dwóch zdaniach.
 - `proposals`: propozycje od najbardziej opłacalnej; pusta lista, gdy nie ma czego proponować.
 - `size`: szacowane linie i pliki kodu produkcyjnego zmiany.
-- `conventions`: propozycje instrukcji od najbardziej potrzebnej; pusta lista albo brak pola, gdy sygnały niczego nie pokazują. `signals` to numery PR i krótki opis sygnału, `target` to `CLAUDE.md` albo plik wytycznych, `paths` to ścieżki dla wpisu `guidelines` (pusta lista dla `CLAUDE.md`), a `text` to gotowa treść albo opis wydzielenia.
+- `conventions`: propozycje instrukcji od najbardziej potrzebnej; pusta lista albo brak pola, gdy sygnały niczego nie pokazują. `signals` to numery PR i krótki opis sygnału, `target` to `CLAUDE.md` albo plik wytycznych (najlepiej istniejący), `paths` to ścieżki dla nowego wpisu `guidelines` albo poszerzenia istniejącego (pusta lista dla `CLAUDE.md` i dla dopisania do pliku bez zmiany ścieżek), a `text` to gotowa treść albo opis wydzielenia.
 - `line_problem`: opcjonalnie problem taśmy, np. raport powtórzeń, którego nie da się przeczytać.

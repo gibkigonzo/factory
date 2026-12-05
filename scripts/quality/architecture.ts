@@ -70,10 +70,15 @@ export function newProposals(output: ArchitectureOutput, openTitles: readonly st
  * Wszystkie notatki z przeglądu: refaktory (limit `refactors`) i propozycje instrukcji (limit `conventions`), każde
  * bez otwartych notatek o tym samym tytule.
  */
-export function newNotes(output: ArchitectureOutput, openTitles: readonly string[], max: { refactors: number; conventions: number }): Note[] {
+export function newNotes(
+  output: ArchitectureOutput,
+  openTitles: readonly string[],
+  max: { refactors: number; conventions: number },
+  guidelines: readonly string[] = [],
+): Note[] {
   return [
     ...newProposals(output, openTitles, max.refactors).map((p) => ({ title: p.title, body: proposalBody(p), label: REFACTOR_LABEL })),
-    ...fresh(output.conventions ?? [], openTitles, max.conventions).map((c) => ({ title: c.title, body: conventionBody(c), label: CONVENTIONS_LABEL })),
+    ...fresh(output.conventions ?? [], openTitles, max.conventions).map((c) => ({ title: c.title, body: conventionBody(c, guidelines), label: CONVENTIONS_LABEL })),
   ];
 }
 

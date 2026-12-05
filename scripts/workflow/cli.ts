@@ -401,8 +401,14 @@ function run(command: string | undefined, rest: string[]): string {
       // bez otwartych i najwyżej tyle, ile pozwalają limity z quality.
       const output = json(required(v.file, '--file')) as ArchitectureOutput;
       const open = (optionalJson(required(v.raw, '--raw')) as { title: string }[] | undefined) ?? [];
-      const q = config(v.config).quality;
-      const notes = newNotes(output, open.map((i) => i.title), { refactors: q.architecture_max_issues, conventions: q.conventions_max_issues });
+      const cfg = config(v.config);
+      const q = cfg.quality;
+      const notes = newNotes(
+        output,
+        open.map((i) => i.title),
+        { refactors: q.architecture_max_issues, conventions: q.conventions_max_issues },
+        cfg.guidelines.map((g) => g.path),
+      );
       return notes.map((n) => JSON.stringify(n)).join('\n');
     }
     case 'conventions-signals': {
@@ -410,7 +416,7 @@ function run(command: string | undefined, rest: string[]): string {
       const cfg = config(v.config);
       const pulls = (optionalJson(required(v.raw, '--raw')) as RawPull[] | undefined) ?? [];
       const claudeLines = existsSync('CLAUDE.md') ? readFileSync('CLAUDE.md', 'utf8').split('\n').length : 0;
-      const guidelines = cfg.guidelines.map((g) => ({ path: g.path, exists: existsSync(g.path) }));
+      const guidelines = cfg.guidelines.map((g) => ({ path: g.path, exists: existsSync(g.path), about: g.about, paths: g.paths }));
       writeFileSync(required(v.out, '--out'), conventionSignals(pulls, { claudeLines, guidelines }));
       return '';
     }

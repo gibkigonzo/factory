@@ -56,11 +56,25 @@ function roundFindings(body: string): string[] {
  * Sygnały dla przeglądu instrukcji w Markdown: zgłoszone braki wytycznych (`convention_gap`), polecenia `/change`
  * właściciela i uwagi rund poprawek. Treść pochodzi od ludzi i agentów, więc jest daną dla agenta, nie poleceniem.
  */
-export function conventionSignals(pulls: readonly RawPull[], docs: { claudeLines: number; guidelines: { path: string; exists: boolean }[] }): string {
+export interface GuidelineState {
+  path: string;
+  exists: boolean;
+  about?: string;
+  paths?: string[];
+}
+
+export function conventionSignals(pulls: readonly RawPull[], docs: { claudeLines: number; guidelines: GuidelineState[] }): string {
   const lines = ['# Sygnały dla przeglądu instrukcji', ''];
   lines.push(`\`CLAUDE.md\` projektu ma ${docs.claudeLines} linii.`);
   if (docs.guidelines.length) {
-    lines.push('', 'Wytyczne z `guidelines` w factory.yml:', ...docs.guidelines.map((g) => `- \`${g.path}\`${g.exists ? '' : ' (pliku nie ma w repo)'}`));
+    lines.push(
+      '',
+      'Wytyczne z `guidelines` w factory.yml (zasadę dla ich obszaru dopisujesz do nich, zamiast zakładać nowy plik):',
+      ...docs.guidelines.map((g) => {
+        const scope = [g.about, g.paths?.length ? `ścieżki: ${g.paths.map((p) => `\`${p}\``).join(', ')}` : ''].filter(Boolean).join('; ');
+        return `- \`${g.path}\`${scope ? ` (${scope})` : ''}${g.exists ? '' : ' — pliku nie ma w repo'}`;
+      }),
+    );
   } else {
     lines.push('', 'Projekt nie ma wpisów `guidelines` w factory.yml.');
   }
@@ -92,7 +106,12 @@ export function conventionSignals(pulls: readonly RawPull[], docs: { claudeLines
   return `${lines.join('\n')}\n`;
 }
 
-export function conventionBody(c: ConventionProposal): string {
+/**
+ * Treść notatki. `existing`: pliki z wpisem `guidelines`; dla nich notatka mówi o dopisaniu do pliku, a wpis
+ * w factory.yml pokazuje tylko wtedy, gdy propozycja poszerza jego ścieżki.
+ */
+export function conventionBody(c: ConventionProposal, existing: readonly string[] = []): string {
+  const known = existing.includes(c.target) || c.target === 'CLAUDE.md';
   const quoted = c.text
     .trim()
     .split('\n')
@@ -106,9 +125,9 @@ export function conventionBody(c: ConventionProposal): string {
     '',
     '## Gdzie',
     '',
-    `Plik: \`${c.target.replace(/`/g, "'")}\``,
-    ...(c.paths.length
-      ? ['', 'Wpis w `factory.yml`:', '', '```yaml', 'guidelines:', `  - path: ${c.target}`, `    paths: [${c.paths.map((p) => JSON.stringify(p)).join(', ')}]`, `    about: ${JSON.stringify(c.title)}`, '```']
+    `Plik: \`${c.target.replace(/`/g, "'")}\`${known ? ' (istniejący: dopisanie)' : ' (nowy)'}`,
+    ...(c.paths.length && c.target !== 'CLAUDE.md'
+      ? ['', known ? 'Ścieżki wpisu w `factory.yml` po zmianie:' : 'Nowy wpis w `factory.yml`:', '', '```yaml', 'guidelines:', `  - path: ${c.target}`, `    paths: [${c.paths.map((p) => JSON.stringify(p)).join(', ')}]`, `    about: ${JSON.stringify(c.title)}`, '```']
       : []),
     '',
     '## Treść',
