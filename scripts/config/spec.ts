@@ -51,6 +51,23 @@ const advisor: Spec = { kind: 'string', pattern: ADVISOR, hint: 'opus, sonnet, f
 export const READ_DIR = /^~(\/(?!\.\.?(\/|$))[A-Za-z0-9._-]+)+$/;
 const readDir: Spec = { kind: 'string', pattern: READ_DIR, hint: 'ścieżka w katalogu domowym, np. ~/.cargo/registry/src' };
 
+/** Plik w repo projektu: ścieżka względna, bez segmentów `.` i `..`. */
+export const REPO_FILE = /^(?!\/)(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9._/-]+$/;
+
+/**
+ * Wytyczne projektu: plik z zasadami dla części kodu (np. wymiary komponentów, pisanie typów) i ścieżki, których dotyczy.
+ * Taśma podaje go planerowi i implementerowi zawsze, a recenzentom, gdy PR zmienia któryś z plików ze ścieżek.
+ */
+const guideline: Spec = {
+  kind: 'object',
+  fields: {
+    path: { kind: 'string', pattern: REPO_FILE, hint: 'ścieżka pliku w repo, np. design/guidelines.md' },
+    paths: globs,
+    about: text,
+  },
+  required: ['path', 'paths', 'about'],
+};
+
 function namedMap(value: Spec): Spec {
   return { kind: 'map', key: NAME, keyHint: NAME_HINT, value };
 }
@@ -135,6 +152,7 @@ export const SCHEMA: Extract<Spec, { kind: 'object' }> = {
     },
     advisor: { kind: 'object', fields: { planner: advisor, implementer: advisor } },
     read_dirs: { kind: 'list', item: readDir },
+    guidelines: { kind: 'list', item: guideline },
     shadow: {
       kind: 'object',
       fields: {
@@ -153,6 +171,7 @@ export const SCHEMA: Extract<Spec, { kind: 'object' }> = {
         repeated_classes: positive,
         architecture_every_prs: positive,
         architecture_max_issues: positive,
+        conventions_max_issues: positive,
         ignore: { kind: 'list', item: qualityIgnore },
       },
     },
@@ -171,6 +190,7 @@ export const PROJECT_ONLY = [
   'evidence',
   'dependencies',
   'exceptions',
+  'guidelines',
   'reviewers.extra',
   'quality.ignore',
 ] as const;
@@ -190,6 +210,7 @@ export const BASE_ONLY: Record<string, string> = {
   'quality.repeated_classes': 'progi powtórzeń ustala warstwa base; ścieżkę wyłączysz w quality.ignore',
   'quality.architecture_every_prs': 'częstotliwość przeglądu architektury ustala warstwa base',
   'quality.architecture_max_issues': 'limit propozycji przeglądu architektury ustala warstwa base',
+  'quality.conventions_max_issues': 'limit propozycji przeglądu instrukcji ustala warstwa base',
 };
 
 /** Pola presetu języka lub frameworka. */
@@ -222,6 +243,7 @@ export const REQUIRED: Record<LayerKind, readonly string[]> = {
     'quality.repeated_classes',
     'quality.architecture_every_prs',
     'quality.architecture_max_issues',
+    'quality.conventions_max_issues',
     'wip_limit',
     'daily_runs',
   ],
@@ -240,6 +262,12 @@ export interface EcosystemCommands {
   features?: string;
   /** Flaga platformy pakietu, np. --target dla cargo add; planer podaje platformę w polu target zależności. */
   target?: string;
+}
+
+export interface Guideline {
+  path: string;
+  paths: string[];
+  about: string;
 }
 
 export interface GateException {
@@ -294,6 +322,8 @@ export interface FactoryConfig {
   advisor?: { planner?: string; implementer?: string };
   /** Katalogi spoza repo do odczytu przez implementera (--add-dir), np. źródła zależności; ścieżki od ~/. */
   read_dirs: string[];
+  /** Pliki z wytycznymi projektu i ścieżki, których dotyczą; `about` mówi agentom, czego dotyczą. */
+  guidelines: Guideline[];
   /** Progi Bramki 1 trybu cienia. */
   shadow: { gate_prs: number; min_agreement: number; max_false_low: number; min_low: number; revert_days: number };
   exceptions: GateException[];
@@ -303,6 +333,7 @@ export interface FactoryConfig {
     repeated_classes: number;
     architecture_every_prs: number;
     architecture_max_issues: number;
+    conventions_max_issues: number;
     ignore: { path: string; reason: string }[];
   };
   wip_limit: number;

@@ -59,6 +59,7 @@ Ostatnia wiadomość to jeden blok JSON. Opis PR składa z niego workflow, więc
 - `assumptions`: najwyżej 5, po jednym zdaniu. Tylko decyzje i odstępstwa, których nie ma w specu ani w planie.
 - `evidence`: sam wskaźnik dowodu, bez komentarza.
 - `line_problem`: opcjonalnie problem taśmy w jednym lub dwóch zdaniach: komenda projektu pada albo wypisuje błąd, który nie wynika z Twojej zmiany i którego to zadanie nie usuwa. Podajesz komendę i objaw. Taki kłopot nie trafia do `assumptions`. Wynik komendy oceniasz po kodzie wyjścia: ostrzeżenia przy kodzie 0 to nie błąd. Gdy problemu taśmy nie ma, pomijasz to pole; nie wpisujesz „Nie dotyczy”.
+- `convention_gap`: opcjonalnie jedna konwencja projektu, której nie ma w `CLAUDE.md` ani w wytycznych, a którą musiałeś założyć, np. sposób pisania typów albo nazewnictwo plików. Jedno lub dwa zdania: czego brakuje i co przyjąłeś. Przegląd instrukcji zbiera te zgłoszenia i proponuje właścicielowi nową wytyczną. Gdy niczego nie zgadywałeś, pomijasz to pole.
 - `bugfix`: `true` tylko wtedy, gdy issue zgłasza błąd na gałęzi głównej; wtedy wymagane jest pole `regression_test` z nazwą testu, który na bazie nie przechodzi. Poprawki po recenzji i po `/change` w tym samym PR to `false`.
 
 ## Czego nie robisz

@@ -553,10 +553,12 @@ describe('workflowy fabryki', () => {
     assert.ok(usesClaude(jobs.review!));
     const publish = jobs.publish!.steps!.map((s) => s.run ?? '').join('\n');
     assert.match(publish, /architecture-issues --file/);
-    assert.match(publish, /gh issue create --title "\$TITLE" --body-file "\$RUNNER_TEMP\/body\.md" --label idea --label refactor/);
+    assert.match(publish, /gh issue create --title "\$TITLE" --body-file "\$RUNNER_TEMP\/body\.md" --label idea --label "\$LABEL"/);
+    assert.match(publish, /case "\$LABEL" in refactor\|conventions\) ;; \*\) continue ;; esac/, 'tylko etykiety rodzaju z fabryki');
     assert.doesNotMatch(publish, /--label ready/, 'propozycja to notatka, nie zadanie dla taśmy');
     const review = jobs.review!.steps!.map((s) => s.run ?? '').join('\n');
     assert.match(review, /--stage architecture/);
+    assert.match(review, /conventions-signals --config "\$W\/config\.json" --raw "\$RUNNER_TEMP\/pulls\.json" --out "\$W\/conventions\.md"/);
   });
 
   it('zrzuty ekranu: komenda projektu nie zatrzymuje recenzji, recenzent wyglądu dostaje zmienione sekcje, a galeria działa bez Claude i bez kodu PR', () => {

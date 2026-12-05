@@ -241,6 +241,7 @@ function withDefaults(merged: Obj): FactoryConfig {
     exceptions: [],
     quality: { ignore: [] },
     read_dirs: [],
+    guidelines: [],
   };
   const complete = mergeObjects(defaults, merged);
   // Kolejność pól jak w schemacie, żeby wynik --json był zawsze taki sam i czytelny.

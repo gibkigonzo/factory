@@ -43,6 +43,7 @@ quality:
   repeated_classes: 6            # atrybut class z tyloma klasami powtórzony w kilku miejscach to element do wyciągnięcia
   architecture_every_prs: 5      # przegląd architektury po co tylu scalonych PR fabryki
   architecture_max_issues: 3     # najwyżej tyle propozycji refaktoru z jednego przeglądu
+  conventions_max_issues: 2      # najwyżej tyle propozycji instrukcji (nowe wytyczne, wydzielenie z CLAUDE.md) z jednego przeglądu
 
 # Model na każdym etapie taśmy. Projekt może nadpisać każdy wpis.
 models:

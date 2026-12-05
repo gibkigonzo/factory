@@ -1,6 +1,7 @@
-# Przegląd architektury: po każdych quality.architecture_every_prs scalonych PR fabryki (albo ręcznie, etap
+# Przegląd architektury i instrukcji: po każdych quality.architecture_every_prs scalonych PR fabryki (albo ręcznie, etap
 # architecture) agent czyta całe repo, raport powtórzeń i konwencje projektu i proponuje refaktor jako notatki do
-# backlogu (issue z etykietami idea i refactor). Propozycje nie blokują PR; o zadaniu decyduje właściciel.
+# backlogu (issue z etykietami idea i refactor). Z sygnałów ostatnich PR (convention_gap agentów, /change właściciela,
+# uwagi rund poprawek) proponuje też instrukcje (idea i conventions). Propozycje nie blokują PR; decyduje właściciel.
 # Claude działa tylko z prawem odczytu. Issue zakłada osobny job bez Claude: najwyżej max_issues, bez powtórek.
 # Każdy przegląd zostawia komentarz z kosztem w issue „Przegląd architektury” (etykieta factory:architecture).
 name: factory-architecture
@@ -111,8 +112,27 @@ jobs:
               gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/files?per_page=100" --jq '.[].filename' | sed 's/^/- /'
             done < "$RUNNER_TEMP/recent.tsv"
           } > "$W/recent.md"
-          gh issue list --label refactor --state open --limit 200 --json number,title --jq '.[] | "- #\(.number) \(.title)"' > "$W/open.md"
-          [ -s "$W/open.md" ] || echo "Brak otwartych propozycji refaktoru." > "$W/open.md"
+          # Sygnały dla przeglądu instrukcji: opis PR, komentarze PR i komentarze issue zadania (plan). Treść to dane.
+          echo '[]' > "$RUNNER_TEMP/pulls.json"
+          while IFS=$'\t' read -r NUMBER TITLE; do
+            BODY=$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq '.body // ""')
+            gh api --paginate "repos/$GH_REPO/issues/$NUMBER/comments?per_page=100" \
+              --jq '.[] | {body, author_association, user: {login: .user.login}}' > "$RUNNER_TEMP/comments.jsonl"
+            ISSUE=$(grep -oiE 'closes #[0-9]+' <<<"$BODY" | head -1 | grep -oE '[0-9]+' || true)
+            if [ -n "$ISSUE" ]; then
+              gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments?per_page=100" \
+                --jq '.[] | {body, author_association, user: {login: .user.login}}' >> "$RUNNER_TEMP/comments.jsonl"
+            fi
+            jq -s --argjson number "$NUMBER" --arg title "$TITLE" --arg body "$BODY" \
+              '{number: $number, title: $title, body: $body, comments: .}' "$RUNNER_TEMP/comments.jsonl" > "$RUNNER_TEMP/pull.json"
+            jq -s '.[0] + [.[1]]' "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/pull.json" > "$RUNNER_TEMP/pulls.next.json"
+            mv "$RUNNER_TEMP/pulls.next.json" "$RUNNER_TEMP/pulls.json"
+          done < "$RUNNER_TEMP/recent.tsv"
+          node "$F/scripts/workflow/cli.ts" conventions-signals --config "$W/config.json" --raw "$RUNNER_TEMP/pulls.json" --out "$W/conventions.md" > /dev/null
+          for LABEL in refactor conventions; do
+            gh issue list --label "$LABEL" --state open --limit 200 --json number,title --jq '.[] | "- #\(.number) \(.title)"'
+          done > "$W/open.md"
+          [ -s "$W/open.md" ] || echo "Brak otwartych propozycji refaktoru i instrukcji." > "$W/open.md"
           node "$F/scripts/workflow/cli.ts" prompt architecture --work "$W" --limit "$MAX" > "$W/prompt.md"
           {
             echo "model=$(node "$F/scripts/workflow/cli.ts" model architect --config "$W/config.json")"
@@ -256,18 +276,23 @@ jobs:
           F=factory; W=architecture
           gh label create idea --force --description 'Notatka: pomysł bez specu' >/dev/null
           gh label create refactor --force --description 'Propozycja refaktoru z przeglądu architektury' >/dev/null
+          gh label create conventions --force --description 'Propozycja instrukcji z przeglądu architektury' >/dev/null
           gh label create factory:architecture --force --description 'Zapis przeglądów architektury' >/dev/null
           CREATED='[]'
           if [ -f "$W/architecture.json" ] && [ -f "$W/config.json" ]; then
-            gh issue list --label refactor --state open --limit 200 --json title > "$RUNNER_TEMP/open.json"
+            for LABEL in refactor conventions; do
+              gh issue list --label "$LABEL" --state open --limit 200 --json title
+            done | jq -s 'add' > "$RUNNER_TEMP/open.json"
             node "$F/scripts/workflow/cli.ts" architecture-issues --file "$W/architecture.json" --raw "$RUNNER_TEMP/open.json" \
               --config "$W/config.json" > "$RUNNER_TEMP/proposals.jsonl"
             while IFS= read -r LINE; do
               [ -n "$LINE" ] || continue
               TITLE=$(jq -r .title <<<"$LINE")
+              LABEL=$(jq -r .label <<<"$LINE")
+              case "$LABEL" in refactor|conventions) ;; *) continue ;; esac
               jq -r .body <<<"$LINE" > "$RUNNER_TEMP/body.md"
-              URL=$(gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" --label idea --label refactor)
-              CREATED=$(jq -c --arg title "$TITLE" --argjson number "${URL##*/}" '. + [{number: $number, title: $title}]' <<<"$CREATED")
+              URL=$(gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" --label idea --label "$LABEL")
+              CREATED=$(jq -c --arg title "$TITLE" --arg label "$LABEL" --argjson number "${URL##*/}" '. + [{number: $number, title: $title, label: $label}]' <<<"$CREATED")
             done < "$RUNNER_TEMP/proposals.jsonl"
           fi
           printf '%s' "$CREATED" > "$RUNNER_TEMP/created.json"

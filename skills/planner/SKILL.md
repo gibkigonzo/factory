@@ -72,6 +72,7 @@ Ostatnia wiadomość to jeden blok JSON. Komentarz z planem i etykiety robi z ni
 - `expected_level`: `Low` albo `High`.
 - `dependencies`: opcjonalnie nowe pakiety `{ "name": "tailwindcss", "version": "4", "dev": false }`, a z innego menedżera np. `{ "name": "serde", "version": "1", "ecosystem": "cargo", "features": ["derive"] }`. Plan z nimi czeka na `/approve` właściciela.
 - `line_problem`: opcjonalnie problem taśmy w jednym lub dwóch zdaniach, czyli kłopot z konfiguracją albo komendami projektu, który nie wynika z zadania (np. brak komendy w kontrakcie, sprzeczne ustawienia w `factory.yml`).
+- `convention_gap`: opcjonalnie jedna konwencja projektu, której nie ma w `CLAUDE.md` ani w wytycznych, a którą musiałeś założyć, żeby zaplanować zadanie (np. „nie wiem, czy typy domenowe trzymać obok funkcji, czy w `types.ts`; przyjąłem obok funkcji”). Jedno lub dwa zdania: czego brakuje i co przyjąłeś. Przegląd instrukcji zbiera te zgłoszenia i proponuje właścicielowi nową wytyczną. Gdy niczego nie zgadywałeś, pomijasz to pole.
 
 ## Czego nie robisz
 

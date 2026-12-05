@@ -3,6 +3,7 @@
 
 import type { Assessment, Review } from '../risk/types.ts';
 import { followUpSection, remainingFindings } from './followup.ts';
+import { conventionGapBlock } from './render.ts';
 
 export const REPORT_MARKER = '<!-- factory:report -->';
 
@@ -36,6 +37,11 @@ export function renderReport(assessment: Assessment, panel?: PanelSummary, revie
   }
   const followUps = followUpSection(remainingFindings(reviews));
   if (followUps.length > 0) lines.push('', ...followUps);
+  // Braki wytycznych od recenzentów: zapis dla przeglądu instrukcji, który zbiera je z ostatnich PR.
+  const at = new Date().toISOString();
+  for (const r of reviews) {
+    if (r.convention_gap?.trim()) lines.push('', conventionGapBlock({ stage: `review:${r.perspective}`, gap: r.convention_gap, at }));
+  }
   lines.push('', 'Etap 0: fabryka niczego nie scala. Decyzja należy do właściciela.');
   return lines.join('\n');
 }

@@ -42,6 +42,8 @@ export interface Review {
   summary: string;
   findings: Finding[];
   risk_signals?: string[];
+  /** Konwencja projektu, której recenzent nie znalazł w CLAUDE.md ani w wytycznych, a musiał ją założyć. */
+  convention_gap?: string;
 }
 
 /** Dowody spoza diffu: CI, kryteria akceptacji, werdykty recenzentów, ocena zachowania. */

@@ -150,6 +150,7 @@ describe('powtórzenia w kodzie', () => {
       repeated_classes: 6,
       architecture_every_prs: 5,
       architecture_max_issues: 3,
+      conventions_max_issues: 2,
       ignore: [],
     });
     const ignored = loadConfig(`${MINIMAL}quality:\n  ignore:\n    - path: src/components/ui/**\n      reason: komponenty biblioteki\n`, 'factory.yml');
@@ -187,6 +188,20 @@ describe('modele na etapach', () => {
 
   it('model tylko dla włączonej perspektywy', () => {
     assertError(`${MINIMAL}models:\n  reviewers:\n    securty: opus\n`, 'factory.yml: models.reviewers.securty: perspektywa „securty” nie jest włączona');
+  });
+
+  it('wytyczne projektu: plik w repo, ścieżki i opis; tylko w factory.yml', () => {
+    const minimal = loadConfig(MINIMAL, 'factory.yml');
+    assert.ok(minimal.ok);
+    assert.deepEqual(minimal.config.guidelines, []);
+    const yml = `${MINIMAL}guidelines:\n  - path: design/guidelines.md\n    paths: ["src/components/**", "design/**"]\n    about: wymiary komponentów i cele dotyku\n`;
+    const ok = loadConfig(yml, 'factory.yml');
+    assert.ok(ok.ok, ok.ok ? '' : ok.errors.join('\n'));
+    assert.deepEqual(ok.config.guidelines, [{ path: 'design/guidelines.md', paths: ['src/components/**', 'design/**'], about: 'wymiary komponentów i cele dotyku' }]);
+    for (const bad of ['/etc/passwd', '../x.md', 'docs/../../x.md', './x.md', 'a b.md']) {
+      assert.equal(errorsOf(`${MINIMAL}guidelines:\n  - path: ${JSON.stringify(bad)}\n    paths: ["src/**"]\n    about: x\n`).length, 1, bad);
+    }
+    assert.ok(errorsOf(`${MINIMAL}guidelines:\n  - path: x.md\n    paths: ["src/**"]\n`).length >= 1, 'about jest wymagane');
   });
 
   it('katalogi spoza repo do odczytu: tylko w katalogu domowym, bez . i ..; preset rust podaje źródła skrzyń', () => {

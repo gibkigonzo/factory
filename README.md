@@ -12,7 +12,7 @@ Fabryka do wytwarzania oprogramowania, oparta na Claude Code i GitHub Actions. Z
 - **Ocena ryzyka.** Deterministyczne reguły i ocena modelu, która może poziom tylko podnieść. Wynik: **Low** (fabryka scala sama) albo **High** (decydujesz Ty), z raportem czytelnym na telefonie.
 - **Tryb cienia i dziennik.** Werdykt fabryki oceniasz 👍 albo 👎, a dziennik pokazuje zgodność, rundy, czas i koszt.
 - **Wygląd według wzorca.** Styl projektu żyje w Design Systemie w Claude Design, widoki to makiety HTML w repo, a taśma porównuje z nimi zrzuty ekranu.
-- **Jakość całego projektu.** Recenzenci widzą powtórzenia, które wprowadza PR, a okresowy przegląd architektury proponuje refaktory. Uwagi, które zostały po pętli, trafiają do backlogu.
+- **Jakość całego projektu.** Recenzenci widzą powtórzenia, które wprowadza PR, a okresowy przegląd architektury proponuje refaktory i brakujące wytyczne. Uwagi, które zostały po pętli, trafiają do backlogu.
 - **Kolejka i odporność.** Zadania ruszają w kolejności zależności i w limicie zadań naraz. Taśmę zatrzymasz jedną komendą, a etap przerwany przez GitHub ponawia sama.
 - **Bezpieczeństwo.** Claude działa tylko z prawem odczytu, a zapisy robią skrypty. Nowe pakiety instaluje workflow po Twojej zgodzie.
 
@@ -39,7 +39,7 @@ Potrzebujesz repo projektu na GitHubie (w prywatnym taśma zużywa minuty Action
 
 | Etykieta w issue | Znaczy |
 | --- | --- |
-| `idea` | notatka bez specu; z `refactor` albo `follow-up` to propozycja z przeglądu architektury albo uwagi z recenzji |
+| `idea` | notatka bez specu; z `refactor` albo `conventions` to propozycja refaktoru albo instrukcji z przeglądu architektury, a z `follow-up` uwagi z recenzji |
 | `ready` | spec gotowy; nadajesz ją Ty, uruchamia taśmę |
 | `queued` | czeka w kolejce; ruszy samo |
 | `planned` | plan jest; implementacja trwa albo PR jest otwarty |
@@ -177,6 +177,7 @@ evidence:
 
 - W każdym PR skrypt szuka w całym repo powtórzeń kodu i zestawów klas, a recenzent utrzymywalności dostaje te, które wprowadza PR.
 - Co 5 scalonych PR agent przeglądu architektury proponuje najwyżej 3 refaktory jako notatki w backlogu. Nie blokują PR.
+- Ten sam przegląd proponuje najwyżej 2 instrukcje (notatki `idea` + `conventions`): nową wytyczną albo wydzielenie części `CLAUDE.md` do pliku z wpisem `guidelines`. Sygnałami są braki wytycznych zgłoszone przez agentów (`convention_gap`), Twoje `/change` i uwagi rund poprawek z ostatnich PR.
 - Ścieżki, które powtarzają się z założenia, projekt wyłącza w `quality.ignore`, zawsze z powodem.
 
 ### Tryb cienia
@@ -213,9 +214,10 @@ Warstwy składają się w kolejności `base` → presety z `extends` → `factor
 | `zones`, `zone_tests` | wszystkie warstwy | ścieżki stref ryzyka i testy, które je sprawdzają |
 | `files`, `disable_markers`, `assertion_markers`, `protected_files` | wszystkie warstwy | klasy plików, znaczniki wyłączeń i asercji, pliki, których agenci nie zapisują |
 | `risk`, `gates`, `shadow` | tylko `base` | progi reguł ryzyka, bramek jakości i Bramki 1 |
-| `quality`, `exceptions` | `base`, projekt | progi powtórzeń i przeglądu architektury; wyjątki zawsze z powodem |
+| `quality`, `exceptions` | `base`, projekt | progi powtórzeń, przeglądu architektury i instrukcji; wyjątki zawsze z powodem |
 | `reviewers`, `models`, `effort`, `advisor` | `base`, projekt | perspektywy recenzji, modele, wysiłek i doradca na etapach |
 | `read_dirs` | presety, projekt | katalogi spoza repo, które czyta implementer (np. źródła zależności) |
+| `guidelines` | projekt | pliki z wytycznymi i ścieżki, których dotyczą; dostają je planer, implementer i recenzenci zmian na tych ścieżkach |
 | `wip_limit`, `daily_runs` | `base`, projekt | zadania naraz i dzienny limit przebiegów z Claude |
 | `evidence.screenshots` | projekt | komenda zrzutów ekranu |
 
@@ -273,6 +275,7 @@ Narzędzia spoza taśmy, np. aplikacja do prowadzenia projektów, czytają stan 
 - **Werdykt trybu cienia:** komentarz w PR z `<!-- factory:shadow -->` i blokiem `<!-- factory:shadow-data {…} -->` (`pr`, `round`, `level`, `action`: `merge`, `escalate`, `split` albo `fix-gates`, `reviews`, opcjonalnie `usage`). Ocena to reakcja `+1` albo `-1` właściciela na ten komentarz.
 - **Koszt etapu:** blok `<!-- factory:usage [{…}] -->` w komentarzu planu, opisie PR, komentarzu rundy albo werdykcie (`stage`, `count`, `cost` w USD, `turns`, `ms`, tokeny, opcjonalnie `name` recenzenta).
 - **Problem taśmy:** blok `<!-- factory:line-problem {"stage", "problem", "at"} -->`.
+- **Brak wytycznej:** blok `<!-- factory:convention-gap {"stage", "gap", "at"} -->` w komentarzu planu, opisie PR albo raporcie (`stage`: `plan`, `implement` albo `review:<perspektywa>`). Notatka z propozycją instrukcji ma znacznik `<!-- factory:conventions -->`.
 - **Uwagi po pętli:** raport `<!-- factory:report -->` z blokiem `<!-- factory:follow-up [{…}] -->` (`perspective`, `severity`, `issue`, opcjonalnie `file`, `line`, `evidence`). Notatka po merge'u ma znacznik `<!-- factory:follow-up-note <numer PR> -->`, a zbiorcza notatka z drobiazgami `<!-- factory:follow-up-minor -->`.
 - **Dziennik:** `journal.json` na gałęzi `factory-journal` (`updated`, `stopped`, `tasks`, `cost`, `rows`, `lineProblems`).
 - **Zatrzymanie taśmy:** otwarte issue z etykietą `factory:stopped`.
