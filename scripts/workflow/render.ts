@@ -76,12 +76,21 @@ export function parseBlockedReasons(text: string): BlockedReason[] {
 }
 
 /**
- * Dane planu dla narzędzi: decyzja i nowe zależności do zatwierdzenia (`/approve`). Pełny plan jest w bloku JSON
- * komentarza, ale jego kształt to wyjście agenta, a ten blok jest kontraktem z README.
+ * Dane planu dla narzędzi: decyzja, nowe zależności do zatwierdzenia (`/approve`), podsumowanie, szacunek z prognozą
+ * poziomu i decyzje planera. Pełny plan jest w bloku JSON komentarza, ale jego kształt to wyjście agenta, a ten blok
+ * jest kontraktem z README: narzędzie czyta tylko pola wymienione tutaj.
  */
 export function planDataBlock(plan: Plan): string {
   const dependencies = (plan.dependencies ?? []).map((d) => ({ name: d.name, version: d.version, ...(d.ecosystem ? { ecosystem: d.ecosystem } : {}) }));
-  return `<!-- factory:plan-data ${safeJson({ decision: plan.decision, dependencies })} -->`;
+  const decisions = (plan.decisions ?? []).map((d) => ({ choice: d.choice, reason: d.reason, rejected: d.rejected ?? [] }));
+  return `<!-- factory:plan-data ${safeJson({
+    decision: plan.decision,
+    dependencies,
+    summary: plan.summary,
+    size: { lines: plan.size.lines, files: plan.size.files },
+    expected_level: plan.expected_level,
+    decisions,
+  })} -->`;
 }
 
 /**

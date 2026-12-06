@@ -365,21 +365,48 @@ describe('formaty dla narzędzi: powód blokady i dane planu', () => {
     assert.deepEqual(parseQuestions('<!-- factory:question {"stage":"plan","command":"/plan","questions":[{"question":"x"}],"at":"t"} -->'), []);
   });
 
-  it('blok danych planu podaje decyzję i nowe zależności z ekosystemem, bez reszty pól', () => {
+  const planData = (comment: string) => JSON.parse(/<!-- factory:plan-data (\{.*?\}) -->/s.exec(comment)![1]!);
+
+  it('blok danych planu podaje decyzję, zależności z ekosystemem, podsumowanie, szacunek i decyzje, bez reszty pól', () => {
     const dependencies = [
       { name: 'papaparse', version: '5.4' },
       { name: 'keyring', version: '3', ecosystem: 'cargo', features: ['apple-native'] },
     ];
-    const comment = planComment({ ...base, decision: 'planned', dependencies });
-    const data = JSON.parse(/<!-- factory:plan-data (\{.*?\}) -->/s.exec(comment)![1]!);
-    assert.deepEqual(data, {
+    const decisions = [
+      { choice: 'papaparse', reason: 'Obsługuje strumień.', rejected: ['csv-parse'] },
+      { choice: 'Import w tle', reason: 'Duże pliki.' },
+    ];
+    const comment = planComment({ ...base, decision: 'planned', dependencies, decisions, details: 'szczegóły', acceptance: [] });
+    assert.deepEqual(planData(comment), {
       decision: 'planned',
       dependencies: [
         { name: 'papaparse', version: '5.4' },
         { name: 'keyring', version: '3', ecosystem: 'cargo' },
       ],
+      summary: 'Import wyciągu.',
+      size: { lines: 40, files: 2 },
+      expected_level: 'Low',
+      decisions: [
+        { choice: 'papaparse', reason: 'Obsługuje strumień.', rejected: ['csv-parse'] },
+        { choice: 'Import w tle', reason: 'Duże pliki.', rejected: [] },
+      ],
     });
-    assert.match(planComment({ ...base, decision: 'split' }), /<!-- factory:plan-data \{"decision":"split","dependencies":\[\]\} -->/);
+    assert.deepEqual(planData(planComment({ ...base, decision: 'split' })), {
+      decision: 'split',
+      dependencies: [],
+      summary: 'Import wyciągu.',
+      size: { lines: 40, files: 2 },
+      expected_level: 'Low',
+      decisions: [],
+    });
+  });
+
+  it('treść planu w bloku danych nie zamyka komentarza HTML', () => {
+    const comment = planComment({ ...base, summary: 'a --> <!-- b', decision: 'planned', decisions: [{ choice: 'x -->', reason: 'y' }] });
+    const block = /<!-- factory:plan-data .*? -->/s.exec(comment)![0];
+    assert.equal((block.match(/-->/g) ?? []).length, 1);
+    assert.equal(planData(comment).summary, 'a --> <!-- b');
+    assert.equal(planData(comment).decisions[0].choice, 'x -->');
   });
 
   it('powód nie zamyka komentarza HTML, a uszkodzony blok odpada', () => {
