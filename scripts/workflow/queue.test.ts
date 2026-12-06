@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { admit, closedDependencies, gate, queueState, release, splitDependencies } from './queue.ts';
+import { admit, admitPlan, closedDependencies, gate, queueState, release, splitDependencies } from './queue.ts';
 import type { QueueState, WaitingTask } from './queue.ts';
 import { planComment } from './render.ts';
 
@@ -86,6 +86,15 @@ describe('kolejka zadań', () => {
       { issue: 4, action: 'implement' },
       { issue: 5, action: 'plan' },
     ]);
+  });
+
+  it('po planie: blokują w toku i wcześniejsze czekające, a późniejsze czekające nie, więc dwa zadania nie czekają na siebie', () => {
+    const state = queue({ active: [task(1, 'src/a.ts')], waiting: [planned(80, 'e2e/f.json'), planned(98, 'e2e/f.json', 'src/b.ts')] });
+    assert.deepEqual(admitPlan(task(80, 'e2e/f.json'), state, 5), { start: true }, 'późniejsze #98 nie blokuje #80');
+    assert.deepEqual(admitPlan(task(98, 'e2e/f.json'), state, 5), { start: false, reason: 'Czeka na #80: wspólne pliki `e2e/f.json`.' });
+    assert.deepEqual(admitPlan(task(80, 'src/a.ts'), state, 5), { start: false, reason: 'Czeka na #1: wspólne pliki `src/a.ts`.' });
+    // Kolejka wpuszcza te same zadania w tej samej kolejności: #80 rusza, a #98 czeka.
+    assert.deepEqual(release(queue({ waiting: [planned(80, 'e2e/f.json'), planned(98, 'e2e/f.json')] }), 5).map((s) => s.issue), [80]);
   });
 
   it('planowane teraz zajmują miejsce w limicie', () => {
