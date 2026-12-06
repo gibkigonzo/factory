@@ -33,6 +33,8 @@ export interface QueueState {
   waiting: WaitingTask[];
   /** Issue z etykietą `ready`, które planer właśnie planuje: bez niescalonych zależności ze specu. */
   planning: number[];
+  /** Zadania z `planned` i `ready`, które dostają nowy plan, z plikami z poprzedniego planu; też są w `planning`. */
+  replanning?: Task[];
   /** Stan zadań z sekcji „Zależy od” otwartych issue. */
   dependencies: Record<number, DependencyState>;
 }
@@ -65,10 +67,12 @@ export function admit(task: Task, active: readonly Task[], limit: number, ahead:
  * Czy świeżo zaplanowane zadanie może ruszyć do implementacji. Blokują je zadania w toku i czekające z niższym
  * numerem, tak jak w `release`. Czekające z wyższym numerem nie blokują: inaczej dwa zadania ze wspólnym plikiem
  * czekały na siebie nawzajem (lekcja z aplikacji: kolejka wpuściła niższe, a jego plan stanął na wyższym, które
- * czekało na niższe; budzik co godzinę dawał mu nowy plan bez końca).
+ * czekało na niższe; budzik co godzinę dawał mu nowy plan bez końca). Tak samo blokują zadania z niższym numerem,
+ * które dostają nowy plan, z plikami z poprzedniego planu.
  */
 export function admitPlan(task: Task, state: QueueState, limit: number): Admission {
-  return admit(task, state.active, limit, state.waiting.filter((t) => t.issue < task.issue));
+  const ahead = [...state.waiting, ...(state.replanning ?? [])].filter((t) => t.issue < task.issue);
+  return admit(task, state.active, limit, ahead);
 }
 
 export type Gate = { action: 'plan' } | { action: 'wait' | 'blocked'; reason: string };
@@ -253,10 +257,17 @@ export function queueState(dir: string, skip?: number): QueueState {
     if (openPr) state.active.push(task);
     else if (labels.includes('queued')) {
       state.waiting.push({ ...task, planned: true, approved: labels.includes('factory:approved'), dependsOn });
+    } else if (labels.includes('ready')) {
+      // `planned` z `ready` to nowy plan: kolejka zwolniła zadanie z planem albo PR wrócił do planera. Planer zdejmuje
+      // `ready` dopiero po planie, więc zadanie się planuje, a nie implementuje. Lekcja z aplikacji: kolejka zwolniła
+      // naraz dwa zadania ze wspólnymi plikami; planer pierwszego uznał drugie za zadanie w toku ze starym planem,
+      // a planer drugiego czekał na pierwsze z niższym numerem, więc oba wróciły do kolejki i stanęły.
+      state.planning.push(issue.number);
+      (state.replanning ??= []).push(task);
     } else if (!prs.some(mine)) state.active.push(task);
-    else if (labels.includes('ready')) state.planning.push(issue.number);
   }
   state.waiting.sort((a, b) => a.issue - b.issue);
   state.planning.sort((a, b) => a - b);
+  state.replanning?.sort((a, b) => a.issue - b.issue);
   return state;
 }
