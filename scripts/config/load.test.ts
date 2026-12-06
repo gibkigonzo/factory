@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { loadConfig, presetDir } from './load.ts';
 import type { PresetSource } from './load.ts';
@@ -190,7 +190,7 @@ describe('modele na etapach', () => {
     assertError(`${MINIMAL}models:\n  reviewers:\n    securty: opus\n`, 'factory.yml: models.reviewers.securty: perspektywa „securty” nie jest włączona');
   });
 
-  it('wytyczne projektu: plik w repo, ścieżki i opis; tylko w factory.yml', () => {
+  it('wytyczne projektu: plik w repo, ścieżki i opis', () => {
     const minimal = loadConfig(MINIMAL, 'factory.yml');
     assert.ok(minimal.ok);
     assert.deepEqual(minimal.config.guidelines, []);
@@ -202,6 +202,21 @@ describe('modele na etapach', () => {
       assert.equal(errorsOf(`${MINIMAL}guidelines:\n  - path: ${JSON.stringify(bad)}\n    paths: ["src/**"]\n    about: x\n`).length, 1, bad);
     }
     assert.ok(errorsOf(`${MINIMAL}guidelines:\n  - path: x.md\n    paths: ["src/**"]\n`).length >= 1, 'about jest wymagane');
+  });
+
+  it('wytyczne typu projektu: preset podaje plik z repo fabryki, oznaczony factory; projekt dopisuje swoje', () => {
+    const yml = MINIMAL.replace('extends: [base]', 'extends: [base, web]') + 'guidelines:\n  - path: design/guidelines.md\n    paths: ["design/**"]\n    about: cele dotyku\n';
+    const result = loadConfig(yml, 'factory.yml');
+    assert.ok(result.ok, result.ok ? '' : result.errors.join('\n'));
+    assert.deepEqual(result.config.guidelines.map((g) => [g.path, g.factory]), [
+      ['presets/guidelines/web-mockups.md', true],
+      ['design/guidelines.md', undefined],
+    ]);
+    for (const name of presetDir().list()) {
+      const loaded = loadConfig(MINIMAL.replace('extends: [base]', name === 'base' ? 'extends: [base]' : `extends: [base, ${name}]`), 'factory.yml');
+      assert.ok(loaded.ok, name);
+      for (const g of loaded.config.guidelines) assert.ok(existsSync(new URL(`../../${g.path}`, import.meta.url)), `${name}: ${g.path}`);
+    }
   });
 
   it('katalogi spoza repo do odczytu: tylko w katalogu domowym, bez . i ..; preset rust podaje źródła skrzyń', () => {

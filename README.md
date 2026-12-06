@@ -209,7 +209,7 @@ Warstwy składają się w kolejności `base` → presety z `extends` → `factor
 | `quality`, `exceptions` | `base`, projekt | progi powtórzeń, przeglądu architektury i instrukcji; wyjątki zawsze z powodem |
 | `reviewers`, `models`, `effort`, `advisor` | `base`, projekt | perspektywy recenzji, modele, wysiłek i doradca na etapach |
 | `read_dirs` | presety, projekt | katalogi spoza repo, które czyta implementer (np. źródła zależności) |
-| `guidelines` | projekt | pliki z wytycznymi i ścieżki, których dotyczą; dostają je planer, implementer i recenzenci zmian na tych ścieżkach |
+| `guidelines` | presety, projekt | pliki z wytycznymi i ścieżki, których dotyczą; dostają je planer, implementer i recenzenci zmian na tych ścieżkach. Wytyczne typu projektu z presetu leżą w `presets/guidelines/` fabryki (np. makiety dla `web`), a sesje Claude Code dostają je z hooka startu |
 | `wip_limit`, `daily_runs` | `base`, projekt | zadania naraz i dzienny limit przebiegów z Claude |
 | `evidence.screenshots` | projekt | komenda zrzutów ekranu |
 

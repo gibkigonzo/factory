@@ -413,7 +413,7 @@ function run(command: string | undefined, rest: string[]): string {
         output,
         open.map((i) => i.title),
         { refactors: q.architecture_max_issues, conventions: q.conventions_max_issues },
-        cfg.guidelines.map((g) => g.path),
+        cfg.guidelines.filter((g) => !g.factory).map((g) => g.path),
       );
       return notes.map((n) => JSON.stringify(n)).join('\n');
     }
@@ -422,7 +422,8 @@ function run(command: string | undefined, rest: string[]): string {
       const cfg = config(v.config);
       const pulls = (optionalJson(required(v.raw, '--raw')) as RawPull[] | undefined) ?? [];
       const claudeLines = existsSync('CLAUDE.md') ? readFileSync('CLAUDE.md', 'utf8').split('\n').length : 0;
-      const guidelines = cfg.guidelines.map((g) => ({ path: g.path, exists: existsSync(g.path), about: g.about, paths: g.paths }));
+      // Wytyczne z presetów zmienia fabryka, nie projekt, więc przegląd instrukcji ich nie proponuje.
+      const guidelines = cfg.guidelines.filter((g) => !g.factory).map((g) => ({ path: g.path, exists: existsSync(g.path), about: g.about, paths: g.paths }));
       writeFileSync(required(v.out, '--out'), conventionSignals(pulls, { claudeLines, guidelines }));
       return '';
     }

@@ -28,6 +28,8 @@ if [ "${SOURCE:-startup}" = startup ] || [ ! -f "$OWN/version" ]; then
       rm -rf "${SKILLS:?}/$skill" && cp -R "$TMP/factory/skills/$skill" "$SKILLS/$skill" && ignore "$SKILLS/$skill"
     done < <(sed 's/#.*//' "$TMP/factory/templates/claude/session-skills.txt" 2>/dev/null || echo spec-writer)
     cp "$TMP/factory/templates/claude/CLAUDE.md" "$OWN/rules.md"
+    # Wytyczne typu projektu z presetów (np. makiety dla web): sesja czyta te z presetów z extends w factory.yml.
+    rm -rf "$OWN/guidelines" && cp -R "$TMP/factory/presets/guidelines" "$OWN/guidelines" 2>/dev/null || true
     echo "$REF $(git -C "$TMP/factory" rev-parse --short HEAD)" > "$OWN/version"
     NOTE=""
   else

@@ -61,7 +61,7 @@ export const REPO_FILE = /^(?!\/)(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9._/-]+$/;
 const guideline: Spec = {
   kind: 'object',
   fields: {
-    path: { kind: 'string', pattern: REPO_FILE, hint: 'ścieżka pliku w repo, np. design/guidelines.md' },
+    path: { kind: 'string', pattern: REPO_FILE, hint: 'ścieżka pliku w repo, np. design/guidelines.md; w presecie ścieżka w repo fabryki' },
     paths: globs,
     about: text,
   },
@@ -180,7 +180,6 @@ export const PROJECT_ONLY = [
   'evidence',
   'dependencies',
   'exceptions',
-  'guidelines',
   'reviewers.extra',
   'quality.ignore',
 ] as const;
@@ -203,7 +202,7 @@ export const BASE_ONLY: Record<string, string> = {
 };
 
 /** Pola presetu języka lub frameworka. */
-export const PRESET_FIELDS = ['zones', 'zone_tests', 'files', 'disable_markers', 'assertion_markers', 'protected_files', 'read_dirs'] as const;
+export const PRESET_FIELDS = ['zones', 'zone_tests', 'files', 'disable_markers', 'assertion_markers', 'protected_files', 'read_dirs', 'guidelines'] as const;
 
 export const REQUIRED: Record<LayerKind, readonly string[]> = {
   base: [
@@ -252,6 +251,8 @@ export interface Guideline {
   path: string;
   paths: string[];
   about: string;
+  /** Wytyczne typu projektu z presetu: plik leży w repo fabryki (np. presets/guidelines/web-mockups.md), nie w projekcie. */
+  factory?: boolean;
 }
 
 export interface GateException {
