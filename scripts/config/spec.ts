@@ -1,6 +1,6 @@
 // Schemat kontraktu projektu: pola factory.yml i presetów, warstwy i pola wymagane.
 
-export const LEVELS = ['Low', 'High'] as const;
+export const LEVELS = ['Low', 'Medium', 'High'] as const;
 export type Level = (typeof LEVELS)[number];
 
 export const GATES = ['file_lines', 'function_lines', 'complexity', 'nesting'] as const;
@@ -153,16 +153,6 @@ export const SCHEMA: Extract<Spec, { kind: 'object' }> = {
     advisor: { kind: 'object', fields: { planner: advisor, implementer: advisor } },
     read_dirs: { kind: 'list', item: readDir },
     guidelines: { kind: 'list', item: guideline },
-    shadow: {
-      kind: 'object',
-      fields: {
-        gate_prs: positive,
-        min_agreement: { kind: 'number', min: 0, max: 1 },
-        max_false_low: { kind: 'integer', min: 0 },
-        min_low: { kind: 'integer', min: 0 },
-        revert_days: positive,
-      },
-    },
     exceptions: { kind: 'list', item: exception },
     quality: {
       kind: 'object',
@@ -205,7 +195,6 @@ export const BASE_ONLY: Record<string, string> = {
   'risk.max_review_rounds': 'limit rund poprawek ustala warstwa base',
   'risk.min_diff_coverage': 'próg pokrycia zmienionych linii ustala warstwa base',
   'reviewers.perspectives': 'podstawowe perspektywy ustala warstwa base; dodatkowe wpisz w reviewers.extra',
-  shadow: 'progi Bramki 1 ustala warstwa base',
   'quality.duplicate_lines': 'progi powtórzeń ustala warstwa base; ścieżkę wyłączysz w quality.ignore',
   'quality.repeated_classes': 'progi powtórzeń ustala warstwa base; ścieżkę wyłączysz w quality.ignore',
   'quality.architecture_every_prs': 'częstotliwość przeglądu architektury ustala warstwa base',
@@ -234,11 +223,6 @@ export const REQUIRED: Record<LayerKind, readonly string[]> = {
     'models.risk_assessor',
     'models.architect',
     'models.reviewers.default',
-    'shadow.gate_prs',
-    'shadow.min_agreement',
-    'shadow.max_false_low',
-    'shadow.min_low',
-    'shadow.revert_days',
     'quality.duplicate_lines',
     'quality.repeated_classes',
     'quality.architecture_every_prs',
@@ -333,8 +317,6 @@ export interface FactoryConfig {
   read_dirs: string[];
   /** Pliki z wytycznymi projektu i ścieżki, których dotyczą; `about` mówi agentom, czego dotyczą. */
   guidelines: Guideline[];
-  /** Progi Bramki 1 trybu cienia. */
-  shadow: { gate_prs: number; min_agreement: number; max_false_low: number; min_low: number; revert_days: number };
   exceptions: GateException[];
   /** Powtórzenia w kodzie i przegląd architektury. `ignore` to ścieżki wyłączone z wykrywania powtórzeń, z powodem. */
   quality: {

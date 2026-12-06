@@ -1,5 +1,5 @@
 // Ocena ryzyka zmiany: maksimum z pięciu reguł plus bramki jakości. Ten sam wejściowy diff daje zawsze ten sam wynik.
-// Poziomy są dwa: Low fabryka scala sama, High idzie do właściciela.
+// Poziomy Low, Medium i High mówią, ile uwagi zmiana wymaga od właściciela. Fabryka niczego nie scala.
 
 import type { FactoryConfig } from '../config/spec.ts';
 import { checkGates } from './gates.ts';

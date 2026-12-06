@@ -585,7 +585,8 @@ describe('teksty publikowane przez workflow', () => {
     assert.match(report, /\*\*Poziom ryzyka: High\*\*/);
     assert.match(report, /1\. \*\*Strefy: High\*\*\n {3}- src\/lib\/a\.ts: strefa shared/);
     assert.match(report, /\*\*Pominięte:\*\* ux-visual \(nie dotyczy\)/);
-    assert.match(report, /fabryka niczego nie scala/);
+    assert.match(report, /\*\*Poziom ryzyka: High\*\* \(wymaga dokładnego sprawdzenia\)/);
+    assert.match(report, /Fabryka niczego nie scala/);
   });
 
   it('blok oceny ryzyka dla narzędzi: reguły, powody i najważniejszy powód wybrany przez skrypt', () => {

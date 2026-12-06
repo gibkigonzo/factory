@@ -1,7 +1,9 @@
 # Warstwa wspólna dla wszystkich projektów: reguły ryzyka, progi i bramki fabryki.
-# Projekt jej nie zmienia. Wszystkie progi to wartości startowe do kalibracji w trybie cienia.
+# Projekt jej nie zmienia. Wszystkie progi to wartości startowe do kalibracji na danych z dziennika.
 
 risk:
+  # Poziom mówi, ile uwagi zmiana wymaga od właściciela, który scala każdy PR sam: Low to szybki przegląd,
+  # Medium uważne przejrzenie, High dokładne sprawdzenie. Fabryka niczego nie scala.
   # Minimalny poziom zmiany w każdej strefie. Plik w dwóch strefach należy do wyższej.
   zone_levels:
     data: High          # dane trwałe: schematy, migracje, format zapisu i eksportu
@@ -9,13 +11,13 @@ risk:
     release: High       # konfiguracja wydania i podpisywania
     dependencies: High  # nowa zależność, aktualizacja major, łatki na zależności
     factory: High       # bramki fabryki: CI, konfiguracja Claude, factory.yml, hooki, lint, typy, testy
-    shared: High        # logika współdzielona: dane, start aplikacji, routing, stan globalny, lockfile
+    shared: Medium      # logika współdzielona: dane, start aplikacji, routing, stan globalny, lockfile
     code: Low           # zwykły kod i treść: ekrany, komponenty, teksty, dokumentacja
-  unassigned: High      # ścieżka spoza mapy stref
+  unassigned: Medium    # ścieżka spoza mapy stref
   size:                 # linie i pliki kodu produkcyjnego; testy, lockfile, pliki generowane i tłumaczenia się nie liczą
     low: { lines: 100, files: 5 }
-    split: { lines: 400, files: 15 }   # powyżej: zmiana wraca do planera do podziału
-  min_confidence: 0.8   # Low wymaga approve każdej perspektywy z co najmniej taką pewnością
+    split: { lines: 400, files: 15 }   # do tego progu Medium; powyżej High i zmiana wraca do planera do podziału
+  min_confidence: 0.8   # niższa pewność którejś perspektywy daje Medium
   max_review_rounds: 3  # uwagi recenzentów nierozstrzygnięte po tylu rundach poprawek dają High
   min_diff_coverage: 80 # pokrycie zmienionych linii poniżej progu daje High; działa, gdy CI je liczy
 
@@ -27,14 +29,6 @@ gates:
 
 reviewers:
   perspectives: [correctness, tests, security, maintainability, spec]
-
-# Tryb cienia: progi Bramki 1, po której włącza się automatyczny merge.
-shadow:
-  gate_prs: 20          # PR-y z Twoją oceną werdyktu fabryki
-  min_agreement: 0.9    # zgodność werdyktów fabryki z Twoimi ocenami
-  max_false_low: 0      # Low, które odrzuciłeś albo cofnąłeś
-  min_low: 8            # trafne Low: „scaliłaby” z Twoim 👍, bo właśnie Low fabryka scali sama
-  revert_days: 7        # revert w tylu dniach po merge'u zamienia Low w fałszywe Low
 
 # Powtórzenia w kodzie: skrypt pokazuje recenzentom te, które wprowadza PR, a przegląd architektury co kilka
 # scalonych PR proponuje refaktor jako notatki do backlogu (issue z etykietami idea i refactor).

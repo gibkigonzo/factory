@@ -2,21 +2,19 @@
 
 Fabryka do wytwarzania oprogramowania, oparta na Claude Code i GitHub Actions. Zamienia rozmowę o pomyśle w zweryfikowany pull request z oceną ryzyka. Ty decydujesz, co się scala, i robisz to z telefonu.
 
-> **Status: Etap 0, tryb cienia.** Taśma prowadzi zadanie od pomysłu do werdyktu w PR, ale niczego nie scala. Przy każdym PR zapisuje, co by zrobiła, a Ty oceniasz ten werdykt. Automatyczny merge Low włączy się po Bramce 1 (stan w dzienniku).
+> **Fabryka niczego nie scala.** Taśma prowadzi zadanie od pomysłu do PR z oceną ryzyka, a merge zawsze należy do Ciebie. Poziom Low, Medium albo High mówi, ile uwagi wymaga zmiana.
 
 ## Co potrafi
 
 - **Spec z rozmowy, także z telefonu.** Skill `spec-writer` zapisuje pomysł jako notatkę albo dopytuje w krótkich rundach i zakłada issue z kryteriami akceptacji, które da się sprawdzić maszynowo. Z wielu notatek naraz robi paczkę speców, sprawdzoną pod kątem sprzeczności i zależności.
 - **Plan i implementacja.** Planer rozpisuje zmianę, a każde kryterium na przypadki testowe, i uzasadnia decyzje. Gdy wybór należy do Ciebie, pyta w issue z opcjami i rekomendacją. Implementer zaczyna od testów przypadków i oddaje PR albo zgłasza blokadę zamiast połowicznej zmiany.
 - **Recenzja i pętla poprawek.** CI uruchamia komendy projektu, a panel perspektyw (poprawność, testy, bezpieczeństwo, utrzymanie, zgodność ze specem i dodatkowe, np. wygląd) ocenia PR. Uwagi wracają do implementera, do 3 rund.
-- **Ocena ryzyka.** Deterministyczne reguły i ocena modelu, która może poziom tylko podnieść. Wynik: **Low** (fabryka scala sama) albo **High** (decydujesz Ty), z raportem czytelnym na telefonie.
-- **Tryb cienia i dziennik.** Werdykt fabryki oceniasz 👍 albo 👎, a dziennik pokazuje zgodność, rundy, czas i koszt.
+- **Ocena ryzyka.** Deterministyczne reguły i ocena modelu, która może poziom tylko podnieść. Wynik: **Low** (wystarczy szybki przegląd), **Medium** (warto przejrzeć uważnie) albo **High** (wymaga dokładnego sprawdzenia), z raportem czytelnym na telefonie.
+- **Dziennik.** Przypięte issue pokazuje rozkład poziomów, rundy, czas do merge'u, koszt i problemy taśmy.
 - **Wygląd według wzorca.** Styl projektu żyje w Design Systemie w Claude Design, widoki to makiety HTML w repo, a taśma porównuje z nimi zrzuty ekranu.
 - **Jakość całego projektu.** Recenzenci widzą powtórzenia, które wprowadza PR, a okresowy przegląd architektury proponuje refaktory i brakujące wytyczne. Uwagi, które zostały po pętli, trafiają do backlogu.
 - **Kolejka i odporność.** Zadania ruszają w kolejności zależności i w limicie zadań naraz. Taśmę zatrzymasz jedną komendą, a etap przerwany przez GitHub ponawia sama.
 - **Bezpieczeństwo.** Claude działa tylko z prawem odczytu, a zapisy robią skrypty. Nowe pakiety instaluje workflow po Twojej zgodzie.
-
-**Jeszcze nie:** automatyczny merge (wymaga rulesetu na `main` i aplikacji GitHub fabryki, a w repo prywatnym GitHub Pro).
 
 **Nowy projekt** zaczynasz sesją ze skillem `factory-init`: kilka rund pytań z rekomendacjami ustala konwencje w `CLAUDE.md` i `factory.yml`, a przy pustym repo sesja buduje szkielet z oficjalnych generatorów.
 
@@ -31,9 +29,9 @@ Potrzebujesz repo projektu na GitHubie (w prywatnym taśma zużywa minuty Action
 5. **Workflow.** Skopiuj [`templates/workflows/factory.yml`](templates/workflows/factory.yml) do `.github/workflows/factory.yml` i dopisz `.factory/` do `.gitignore` (pliki robocze taśmy).
 6. **Sesje Claude Code.** Skopiuj [`templates/claude/hooks/factory.sh`](templates/claude/hooks/factory.sh) do `.claude/hooks/factory.sh` i [`templates/claude/settings.json`](templates/claude/settings.json) do `.claude/settings.json`, a w `CLAUDE.md` projektu napisz, że reguły fabryki dostaje sesja z hooka. Daj aplikacji Claude dostęp do repo (claude.ai → GitHub).
 
-**Pierwsze zadanie:** w aplikacji Claude otwórz zakładkę Code, sesję na repo projektu i napisz „Mam pomysł: …”. Spec-writer dopyta o decyzje, założy issue i na Twoją zgodę doda `ready`. Po kilku minutach w issue jest plan, potem PR z raportem ryzyka i werdyktem. Postęp widać w Actions → factory.
+**Pierwsze zadanie:** w aplikacji Claude otwórz zakładkę Code, sesję na repo projektu i napisz „Mam pomysł: …”. Spec-writer dopyta o decyzje, założy issue i na Twoją zgodę doda `ready`. Po kilku minutach w issue jest plan, potem PR z raportem ryzyka i komentarzem „Gotowe do Twojej decyzji”. Postęp widać w Actions → factory.
 
-**Aktualizacje.** Projekt przypina wersję fabryki w workflowie (`@main` w Etapie 0, potem tag `v1`). Etapy, skille, presety i skrypty, a także skille i reguły dla sesji Claude Code przychodzą z tej wersji same.
+**Aktualizacje.** Projekt przypina wersję fabryki w workflowie (`@main`, potem tag `v1`). Etapy, skille, presety i skrypty, a także skille i reguły dla sesji Claude Code przychodzą z tej wersji same.
 
 ## Na co dzień: etykiety i komendy
 
@@ -49,12 +47,11 @@ Potrzebujesz repo projektu na GitHubie (w prywatnym taśma zużywa minuty Action
 | `factory:paused`, `factory:stopped` | taśma stoi; etap czeka na `/start` |
 | `factory:retry` | etap przerwany przez GitHub został raz ponowiony automatycznie |
 
-W PR: `risk:low` albo `risk:high` oraz numery rund (`factory:round-N`, `factory:change-N`, `factory:conflict-N`).
+W PR: `risk:low`, `risk:medium` albo `risk:high` oraz numery rund (`factory:round-N`, `factory:change-N`, `factory:conflict-N`).
 
 | Komenda | Gdzie | Co robi |
 | --- | --- | --- |
 | `/approve` | issue z `needs-approval` | zgoda na nowe pakiety z planu |
-| `/approve` | PR | po trybie cienia: zgoda na merge PR z High |
 | `/plan <uwaga>` | issue, którego plan czeka | odpowiedź na pytanie albo uwaga do planu; planer robi nowy plan |
 | `/change <opis>` | PR | runda poprawek według Twojego opisu |
 | `/reject` | issue albo PR | odrzuca zadanie i zwalnia kolejkę |
@@ -81,9 +78,8 @@ flowchart TD
   A4("Recenzenci, każdy w świeżym kontekście"):::agent
   L{"Pętla poprawek: czerwone CI albo uwagi, limit rund nie minął?"}:::script
   A5("Oceniacz ryzyka: zachowanie i odwracalność"):::agent
-  S6["Reguły ryzyka: Low albo High, raport i werdykt w PR"]:::script
-  H3(["Oceniasz werdykt 👍/👎 i decydujesz o PR"]):::human
-  M1["Low po trybie cienia: scala skrypt"]:::script
+  S6["Reguły ryzyka: Low, Medium albo High i raport w PR"]:::script
+  H3(["Przeglądasz PR z uwagą według poziomu i decydujesz"]):::human
   S8["Po merge'u: dziennik, notatki z uwag, przegląd architektury"]:::script
 
   H1 --> H0 --> Q --> A2
@@ -94,11 +90,9 @@ flowchart TD
   A3 --> S3 --> S4 --> A4 --> L
   L -->|"tak"| A3
   L -->|"nie"| A5 --> S6
-  S6 -->|"Etap 0 albo High"| H3
-  S6 -->|"Low"| M1
+  S6 --> H3
   H3 -->|"/change"| A3
   H3 -->|"merge"| S8
-  M1 --> S8
   S8 -->|"następne zadanie"| Q
 
   classDef human fill:#dbeafe,stroke:#1d4ed8,color:#0b1f33
@@ -117,7 +111,7 @@ stateDiagram-v2
   state "Plan (planned)" as Planned
   state "Czeka na Ciebie" as Waiting
   state "PR w recenzji" as Review
-  state "Werdykt (risk:low, risk:high)" as Verdict
+  state "Ocena (risk:low, risk:medium, risk:high)" as Verdict
   state "Scalone" as Done
   state "Odrzucone" as Rejected
 
@@ -138,7 +132,7 @@ stateDiagram-v2
   Rejected --> [*]
 ```
 
-Po wyjściu z trybu cienia Low scali deterministyczny skrypt, nie model, a High zostanie Tobie. Etapy mówią, który Low scala się sam: najpierw treści (dokumentacja, testy, teksty, poprawki zależności), potem kod.
+Fabryka niczego nie scala sama. Poziom porządkuje Twoją uwagę: Low to szybki przegląd, Medium uważne przejrzenie, a High dokładne sprawdzenie, np. zmiany w bezpieczeństwie, danych albo konfiguracji taśmy.
 
 ### Rozmowa o planie
 
@@ -149,7 +143,7 @@ Po wyjściu z trybu cienia Low scali deterministyczny skrypt, nie model, a High 
 
 ### Pętla poprawek i blokady
 
-- Czerwone CI, prośba recenzenta albo uwaga `medium` odsyła PR do implementera z listą uwag. Po poprawce cały panel ocenia PR od nowa. Uwagi nierozstrzygnięte po 3 rundach dają High.
+- Czerwone CI, prośba recenzenta albo uwaga `medium` odsyła PR do implementera z listą uwag. Po poprawce cały panel ocenia PR od nowa. Recenzent, który po 3 rundach dalej prosi o zmiany, daje High; pozostała uwaga `medium` daje Medium.
 - Uwagi, które zostały po pętli, raport pokazuje, a po merge'u trafiają do backlogu: poważniejsze jako osobna notatka, drobiazgi do jednej zbiorczej.
 - Konflikty z gałęzią główną taśma rozwiązuje sama w osobnej rundzie.
 - Gdy implementer nie może dokończyć zadania, nie ma PR: issue dostaje `blocked` z powodem albo pytaniem.
@@ -180,25 +174,23 @@ evidence:
 - Ten sam przegląd proponuje najwyżej 2 instrukcje (notatki `idea` + `conventions`): nową wytyczną albo wydzielenie części `CLAUDE.md` do pliku z wpisem `guidelines`. Sygnałami są braki wytycznych zgłoszone przez agentów (`convention_gap`), Twoje `/change` i uwagi rund poprawek z ostatnich PR.
 - Ścieżki, które powtarzają się z założenia, projekt wyłącza w `quality.ignore`, zawsze z powodem.
 
-### Tryb cienia
+### Dziennik
 
-Po ocenie ryzyka taśma dodaje w PR komentarz z werdyktem: Low „scaliłaby”, High „przekazałaby Tobie”, a za duża zmiana wraca do podziału. Reagujesz 👍 albo 👎. Dziennik w przypiętym issue „Tryb cienia” liczy zgodność, fałszywe Low, rundy, czas i koszt na PR, etap i recenzenta, a statystyki zapisuje na gałęzi `factory-journal`.
-
-**Bramka 1** przechodzi, gdy w ostatnich 20 ocenionych PR zgodność wynosi co najmniej 90%, nie ma fałszywych Low i jest co najmniej 8 trafnych Low. Dziennik pokaże, że można wyjść z trybu cienia; decyzja należy do Ciebie.
+Po każdej ocenie ryzyka taśma dodaje w PR komentarz „Gotowe do Twojej decyzji” z poziomem i najważniejszym powodem, a za duża zmiana wraca do podziału. Dziennik w przypiętym issue „Dziennik taśmy” pokazuje rozkład poziomów, rundy poprawek, czas od `ready` do merge'u, koszt na PR, etap i recenzenta oraz problemy taśmy. Statystyki wszystkich zadań, także bez PR, leżą na gałęzi `factory-journal`.
 
 ## Szczegóły
 
 ### Reguły ryzyka
 
-Poziom zmiany to najwyższy wynik z pięciu reguł. Low wymaga, żeby każda reguła dała Low, a ten sam diff daje zawsze ten sam wynik.
+Poziom zmiany to najwyższy wynik z pięciu reguł, a ten sam diff daje zawsze ten sam wynik. Poziom nie decyduje o merge'u: mówi Ci, ile uwagi wymaga PR.
 
-| Reguła | Low tylko wtedy, gdy |
-| --- | --- |
-| 1. Strefy | każdy zmieniony plik jest w strefie Low; ścieżka spoza mapy stref to High |
-| 2. Zachowanie i odwracalność | oceniacz ryzyka (LLM) dał Low, a spec nie ma wysokiego ryzyka produktowego |
-| 3. Brak testów | zmieniony kod leży w strefie, która ma testy |
-| 4. Rozmiar | najwyżej 100 linii i 5 plików kodu produkcyjnego; ponad 400 linii albo 15 plików zmiana wraca do podziału |
-| 5. Dowody | zielone CI, dowód dla każdego kryterium, `approve` każdej perspektywy z wysoką pewnością, prawdziwe cytaty recenzentów, bez usuniętych testów i wyłączeń |
+| Reguła | Medium | High |
+| --- | --- | --- |
+| 1. Strefy | plik w strefie `shared` albo spoza mapy stref | plik w strefie `data`, `security`, `release`, `dependencies` albo `factory` |
+| 2. Zachowanie i odwracalność | oceniacz ryzyka (LLM) dał Medium | oceniacz dał High albo spec ma wysokie ryzyko produktowe |
+| 3. Brak testów | zmieniony kod leży w strefie bez testów | — |
+| 4. Rozmiar | ponad 100 linii albo 5 plików kodu produkcyjnego | ponad 400 linii albo 15 plików: zmiana wraca do podziału |
+| 5. Dowody | nierozstrzygnięta uwaga `medium`, brak dowodu kryterium, niska pewność recenzenta, zmyślony cytat, przeniesione testy | czerwone CI, nierozstrzygnięta uwaga `high` albo `critical`, usunięte testy albo wyłączenia, niskie pokrycie |
 
 `factory.yml` jest czytany z punktu rozgałęzienia, więc PR nie poluzuje własnej oceny. Bramki jakości (długość pliku i funkcji, złożoność, zagnieżdżenie) nie są ryzykiem: blokują merge, a fabryka poprawia je sama.
 
@@ -213,7 +205,7 @@ Warstwy składają się w kolejności `base` → presety z `extends` → `factor
 | `dependencies` | projekt | instalacja zatwierdzonych pakietów, także kolejnych menedżerów (np. `cargo`) |
 | `zones`, `zone_tests` | wszystkie warstwy | ścieżki stref ryzyka i testy, które je sprawdzają |
 | `files`, `disable_markers`, `assertion_markers`, `protected_files` | wszystkie warstwy | klasy plików, znaczniki wyłączeń i asercji, pliki, których agenci nie zapisują |
-| `risk`, `gates`, `shadow` | tylko `base` | progi reguł ryzyka, bramek jakości i Bramki 1 |
+| `risk`, `gates` | tylko `base` | progi reguł ryzyka i bramek jakości |
 | `quality`, `exceptions` | `base`, projekt | progi powtórzeń, przeglądu architektury i instrukcji; wyjątki zawsze z powodem |
 | `reviewers`, `models`, `effort`, `advisor` | `base`, projekt | perspektywy recenzji, modele, wysiłek i doradca na etapach |
 | `read_dirs` | presety, projekt | katalogi spoza repo, które czyta implementer (np. źródła zależności) |
@@ -233,7 +225,7 @@ Błąd walidacji wskazuje plik i pole.
 | `planner` | zadanie rusza z kolejki | plan albo pytanie, blokada, podział |
 | `implementer` | plan, `/change`, runda poprawek albo konflikt | zmiany w plikach i dowód dla każdego kryterium albo blokada |
 | `review-<perspektywa>` | po CI, równolegle | werdykt z uwagami |
-| `risk-assessor` | po recenzji | reguła 2: Low albo High z uzasadnieniem |
+| `risk-assessor` | po recenzji | reguła 2: Low, Medium albo High z uzasadnieniem |
 | `architect` | co 5 scalonych PR | propozycje refaktoru |
 
 Agenci zwracają JSON, a etykiety, komentarze i commity robią workflowy po sprawdzeniu schematu (`scripts/agents/output.ts`). Implementer nie zmieni plików chronionych ani `.github/`.
@@ -274,16 +266,16 @@ Narzędzia spoza taśmy, np. aplikacja do prowadzenia projektów, czytają stan 
 
 - **Zadanie:** issue z etykietami z tabeli wyżej; PR fabryki ma gałąź `factory/<numer issue>-<nazwa>`. Zależności to sekcja `## Zależy od: #N, #M`; `queued` bez `planned` znaczy, że zadanie czeka na plan.
 - **Projekt fabryki:** workflow z `uses: gibkigonzo/factory/.github/workflows/pipeline.yml@<wersja>`.
-- **Werdykt trybu cienia:** komentarz w PR z `<!-- factory:shadow -->` i blokiem `<!-- factory:shadow-data {…} -->` (`pr`, `round`, `level`, `action`: `merge`, `escalate`, `split` albo `fix-gates`, `reviews`, opcjonalnie `usage`). Ocena to reakcja `+1` albo `-1` właściciela na ten komentarz.
-- **Koszt etapu:** blok `<!-- factory:usage [{…}] -->` w komentarzu planu, opisie PR, komentarzu rundy albo werdykcie (`stage`, `count`, `cost` w USD, `turns`, `ms`, tokeny, opcjonalnie `name` recenzenta).
+- **Gotowe do decyzji:** komentarz w PR z `<!-- factory:ready -->` i blokiem `<!-- factory:ready-data {…} -->` po każdej ocenie (`pr`, `round`, `level`: `Low`, `Medium` albo `High`, `action`: `review`, `split` albo `fix-gates`, `top`, `reviews`, opcjonalnie `usage`). Aktualny jest najnowszy od `github-actions[bot]`. Komentarze sprzed 6 grudnia 2026 mają znacznik `<!-- factory:shadow -->` i blok `factory:shadow-data` z dawnymi akcjami `merge`, `escalate` i `veto-window`; wszystkie znaczą `review`.
+- **Koszt etapu:** blok `<!-- factory:usage [{…}] -->` w komentarzu planu, opisie PR, komentarzu rundy albo komentarzu oceny (`stage`, `count`, `cost` w USD, `turns`, `ms`, tokeny, opcjonalnie `name` recenzenta).
 - **Problem taśmy:** blok `<!-- factory:line-problem {"stage", "problem", "at"} -->`.
-- **Plan:** komentarz w issue z `<!-- factory:plan -->` (aktualny jest ostatni od `github-actions[bot]`) i blokiem `<!-- factory:plan-data {"decision", "dependencies", "summary", "size", "expected_level", "decisions"} -->`: `decision` to `planned`, `blocked` albo `split`, `dependencies` to nowe zależności do zatwierdzenia (`name`, `version`, opcjonalnie `ecosystem`), `summary` to podsumowanie planu, `size` szacunek `{lines, files}`, `expected_level` prognoza poziomu (`Low` albo `High`), a `decisions` decyzje planera (`choice`, `reason`, `rejected`). Plany sprzed 6 grudnia 2026 mają tylko `decision` i `dependencies`. Plan czekający na `/approve` ma etykietę `needs-approval`.
+- **Plan:** komentarz w issue z `<!-- factory:plan -->` (aktualny jest ostatni od `github-actions[bot]`) i blokiem `<!-- factory:plan-data {"decision", "dependencies", "summary", "size", "expected_level", "decisions"} -->`: `decision` to `planned`, `blocked` albo `split`, `dependencies` to nowe zależności do zatwierdzenia (`name`, `version`, opcjonalnie `ecosystem`), `summary` to podsumowanie planu, `size` szacunek `{lines, files}`, `expected_level` prognoza poziomu (`Low`, `Medium` albo `High`), a `decisions` decyzje planera (`choice`, `reason`, `rejected`). Plany sprzed 6 grudnia 2026 mają tylko `decision` i `dependencies`. Plan czekający na `/approve` ma etykietę `needs-approval`.
 - **Pytanie do właściciela:** blok `<!-- factory:question {"stage", "command", "questions", "at"} -->` w komentarzu planu (`stage`: `plan`) albo w komentarzu blokady implementera (`implement`). `questions` to lista `{question, options, recommended}` (`recommended` liczy od 1), a `command` to komenda odpowiedzi: `/plan` w issue albo `/change` w PR. Pytanie czeka na odpowiedź, dopóki issue ma etykietę `question`; aktualne jest najnowsze.
 - **Powód blokady:** każdy komentarz, z którym taśma dodaje etykietę `blocked`, ma blok `<!-- factory:blocked-reason {"stage", "reason", "at"} -->` (`stage`: `queue`, `plan` albo `implement`). Aktualny powód to najnowszy blok w issue.
 - **Brak wytycznej:** blok `<!-- factory:convention-gap {"stage", "gap", "at"} -->` w komentarzu planu, opisie PR albo raporcie (`stage`: `plan`, `implement` albo `review:<perspektywa>`). Notatka z propozycją instrukcji ma znacznik `<!-- factory:conventions -->`.
-- **Ocena ryzyka:** raport `<!-- factory:report -->` w PR z blokiem `<!-- factory:risk-data {"level", "split", "gates", "rules", "top"} -->`: `rules` to pięć reguł w stałej kolejności (`rule`, `name`, `level`, `reasons`), `gates` to `pass`, `warn` albo `block`, a `top` to najważniejszy powód. Wybiera go skrypt: blokada bramek, inaczej pierwszy powód pierwszej reguły z poziomem całej oceny, a przy samych Low „Wszystkie reguły dały Low”. Aktualny jest najnowszy raport od `github-actions[bot]`.
+- **Ocena ryzyka:** raport `<!-- factory:report -->` w PR z blokiem `<!-- factory:risk-data {"level", "split", "gates", "rules", "top"} -->`: `level` to `Low`, `Medium` albo `High`, `rules` to pięć reguł w stałej kolejności (`rule`, `name`, `level`, `reasons`), `gates` to `pass`, `warn` albo `block`, a `top` to najważniejszy powód. Wybiera go skrypt: blokada bramek, inaczej pierwszy powód pierwszej reguły z poziomem całej oceny, a przy samych Low „Wszystkie reguły dały Low”. Aktualny jest najnowszy raport od `github-actions[bot]`.
 - **Uwagi po pętli:** raport `<!-- factory:report -->` z blokiem `<!-- factory:follow-up [{…}] -->` (`perspective`, `severity`, `issue`, opcjonalnie `file`, `line`, `evidence`). Notatka po merge'u ma znacznik `<!-- factory:follow-up-note <numer PR> -->`, a zbiorcza notatka z drobiazgami `<!-- factory:follow-up-minor -->`.
-- **Dziennik:** `journal.json` na gałęzi `factory-journal` (`updated`, `stopped`, `tasks`, `cost`, `rows`, `lineProblems`).
+- **Dziennik:** `journal.json` na gałęzi `factory-journal` (`updated`, `stopped`, `tasks`, `cost`, `rows`, `lineProblems`). Wiersz zadania ma `issue`, `pr`, `title`, `state`, `level` i `top` z ostatniej oceny, `rounds`, `readyAt`, `mergedAt`, `cost`, `output`, `stages`, `reviewers` i `usage`.
 - **Zatrzymanie taśmy:** otwarte issue z etykietą `factory:stopped`.
 
 ### Plugin w Claude Code
@@ -298,7 +290,7 @@ skills/               skille: factory-init, spec-writer, planner, implementer, r
                       risk-assessor, architect
 agents/               recenzenci review-<perspektywa>, generowani z skills/review
 scripts/              deterministyczne skrypty: kontrakt, reguły ryzyka, panel, wyjście agentów, kolejka,
-                      pętla poprawek, zrzuty, powtórzenia, merger i dziennik trybu cienia
+                      pętla poprawek, zrzuty, powtórzenia i dziennik
 presets/              warstwy reguł: base, typescript, web, nuxt, rust, tauri
 templates/            szablony dla projektów: workflow taśmy, hook i reguły sesji, factory.yml
 .github/workflows/    wspólne workflowy typu workflow_call

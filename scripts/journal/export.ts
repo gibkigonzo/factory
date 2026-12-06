@@ -4,7 +4,6 @@
 
 import type { Usage } from '../workflow/usage.ts';
 import type { IssueRecord, LineProblemRecord, PrRecord, StopState } from './collect.ts';
-import { ACTION_SHORT } from './decision.ts';
 
 export interface TaskRow {
   issue?: number;
@@ -12,13 +11,11 @@ export interface TaskRow {
   title: string;
   /** Stan PR albo, dla zadania bez PR, etykieta taśmy i stan issue. */
   state: string;
+  /** Poziom z ostatniej oceny: ile uwagi PR wymaga od właściciela. */
   level?: string;
-  verdict?: string;
-  rating?: 'up' | 'down';
-  /** Ocena wynika z `/change` właściciela po werdykcie, a nie z reakcji. */
-  ratedBy?: 'change';
+  /** Najważniejszy powód poziomu. */
+  top?: string;
   rounds: number;
-  reverted: boolean;
   readyAt?: string;
   mergedAt?: string;
   /** Suma kosztów (USD, równowartość cen API). */
@@ -56,16 +53,13 @@ function prRow(record: PrRecord): TaskRow {
     title: record.title,
     state: PR_STATE[record.state],
     rounds: record.rounds,
-    reverted: record.reverted,
     usage: record.usage ?? [],
     ...costs(record.usage ?? []),
   };
   if (record.issue) row.issue = record.issue;
-  if (record.shadow) {
-    row.level = record.shadow.record.level;
-    row.verdict = ACTION_SHORT[record.shadow.record.action];
-    if (record.shadow.reaction) row.rating = record.shadow.reaction;
-    if (record.shadow.implied) row.ratedBy = record.shadow.implied;
+  if (record.ready) {
+    row.level = record.ready.record.level;
+    if (record.ready.record.top) row.top = record.ready.record.top;
   }
   if (record.readyAt) row.readyAt = record.readyAt;
   if (record.mergedAt) row.mergedAt = record.mergedAt;
@@ -75,7 +69,7 @@ function prRow(record: PrRecord): TaskRow {
 function issueRow(record: IssueRecord): TaskRow {
   const label = ISSUE_STATE.find((name) => record.labels.includes(name));
   const state = `bez PR${label ? ` (${label})` : ''}${record.state === 'closed' ? ', zamknięte' : ''}`;
-  const row: TaskRow = { issue: record.issue, title: record.title, state, rounds: 0, reverted: false, usage: record.usage ?? [], ...costs(record.usage ?? []) };
+  const row: TaskRow = { issue: record.issue, title: record.title, state, rounds: 0, usage: record.usage ?? [], ...costs(record.usage ?? []) };
   if (record.readyAt) row.readyAt = record.readyAt;
   return row;
 }
@@ -108,14 +102,13 @@ function cell(value: string | number | undefined): string {
 export function journalCsv(rows: readonly TaskRow[]): string {
   const reviewers = [...new Set(rows.flatMap((r) => Object.keys(r.reviewers)))].sort();
   const header = [
-    'zadanie', 'pr', 'tytul', 'stan', 'poziom', 'werdykt', 'ocena', 'rundy', 'cofniety', 'gotowe', 'scalone',
+    'zadanie', 'pr', 'tytul', 'stan', 'poziom', 'powod', 'rundy', 'gotowe', 'scalone',
     'koszt_usd', ...STAGE_COLUMNS.map(([, column]) => column), 'tokeny_wyjscia', ...reviewers.map((name) => `recenzent_${name}_usd`),
   ];
   const lines = rows.map((r) =>
     [
-      r.issue, r.pr, r.title, r.state, r.level, r.verdict,
-      r.rating === 'up' ? '👍' : r.rating === 'down' ? `👎${r.ratedBy === 'change' ? ' (po /change)' : ''}` : undefined,
-      r.rounds, r.reverted ? 'tak' : 'nie', r.readyAt, r.mergedAt,
+      r.issue, r.pr, r.title, r.state, r.level, r.top,
+      r.rounds, r.readyAt, r.mergedAt,
       r.cost, ...STAGE_COLUMNS.map(([stage]) => r.stages[stage]), r.output, ...reviewers.map((name) => r.reviewers[name]),
     ]
       .map(cell)

@@ -312,7 +312,7 @@ export interface GalleryOptions {
   url: (file: string) => string;
   sha: string;
   runUrl?: string;
-  /** Runda poprawek; od 1 w nagłówku, tak jak w werdykcie trybu cienia. */
+  /** Runda poprawek; od 1 w nagłówku, tak jak w komentarzu „Gotowe do Twojej decyzji”. */
   round?: number;
 }
 

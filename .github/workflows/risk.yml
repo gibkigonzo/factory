@@ -1,7 +1,7 @@
-# Etap oceny ryzyka po recenzji: oceniacz (reguła 2), reguły ryzyka, check factory/risk, etykieta risk:* i raport w PR.
-# W Etapie 0 check jest tylko informacyjny (neutral): fabryka niczego nie scala.
+# Etap oceny ryzyka po recenzji: oceniacz (reguła 2), reguły ryzyka, check factory/risk, etykieta risk:*, raport w PR
+# i komentarz „Gotowe do Twojej decyzji”. Fabryka niczego nie scala: check jest informacyjny (neutral), a poziom
+# Low, Medium albo High mówi właścicielowi, ile uwagi wymaga zmiana.
 # Wywołuj w tym samym uruchomieniu co review.yml (needs), bo korzysta z jego artefaktów.
-# Artefakt factory-risk (ocena, dowody, raport, werdykt trybu cienia) czyta potem merge.yml.
 name: factory-risk
 
 on:
@@ -305,9 +305,9 @@ jobs:
           node "$F/scripts/workflow/cli.ts" report --assessment "$W/assessment.json" --panel "$W/panel.json" \
             --evidence "$W/evidence.json" > "$W/report.md"
           node "$F/scripts/workflow/cli.ts" usage-sum --dir "$W/usage" > "$W/usage.json"
-          node "$F/scripts/workflow/cli.ts" shadow-comment --pr "$PR" --assessment "$W/assessment.json" \
-            --evidence "$W/evidence.json" --config "$W/config.json" --usage "$W/usage.json" > "$W/shadow.md"
-          mkdir -p risk && cp "$W/evidence.json" "$W/assessment.json" "$W/report.md" "$W/shadow.md" "$W/config.json" "$W/usage.json" risk/
+          node "$F/scripts/workflow/cli.ts" ready-comment --pr "$PR" --assessment "$W/assessment.json" \
+            --evidence "$W/evidence.json" --usage "$W/usage.json" > "$W/ready.md"
+          mkdir -p risk && cp "$W/evidence.json" "$W/assessment.json" "$W/report.md" "$W/ready.md" "$W/config.json" "$W/usage.json" risk/
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -341,7 +341,7 @@ jobs:
           jq -n --arg sha "$SHA" --arg title "Poziom ryzyka: $LEVEL" --rawfile summary risk/report.md \
             '{name: "factory/risk", head_sha: $sha, status: "completed", conclusion: "neutral", output: {title: $title, summary: $summary}}' \
             | gh api "repos/$GH_REPO/check-runs" --input - >/dev/null
-          # Dwa poziomy: risk:low i risk:high. Dawną etykietę risk:medium też zdejmujemy.
+          # Trzy poziomy: risk:low, risk:medium i risk:high; zostaje tylko etykieta bieżącej oceny.
           gh label create "risk:$LOWER" --force >/dev/null
           for label in risk:low risk:medium risk:high; do
             if [ "$label" != "risk:$LOWER" ]; then gh pr edit "$PR" --remove-label "$label" >/dev/null 2>&1 || true; fi
@@ -354,3 +354,5 @@ jobs:
           else
             gh pr comment "$PR" --body-file risk/report.md
           fi
+          # Zawsze nowy komentarz: powiadomienie mówi, że PR czeka, a blok danych niesie zużycie tej rundy dla dziennika.
+          gh api "repos/$GH_REPO/issues/$PR/comments" -F body=@risk/ready.md --jq .html_url

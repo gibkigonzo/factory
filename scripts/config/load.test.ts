@@ -43,7 +43,7 @@ describe('poprawny kontrakt', () => {
     const result = loadConfig(MINIMAL, 'factory.yml');
     assert.ok(result.ok, result.ok ? '' : result.errors.join('\n'));
     const { config } = result;
-    assert.equal(config.risk.unassigned, 'High');
+    assert.equal(config.risk.unassigned, 'Medium');
     assert.deepEqual(config.files.tests, []);
     assert.deepEqual(config.exceptions, []);
     assert.deepEqual(config.reviewers.extra, []);
@@ -296,7 +296,8 @@ describe('presets/base.yml', () => {
     assert.ok(result.ok);
     const { risk, gates, reviewers } = result.config;
     assert.deepEqual(risk.size, { low: { lines: 100, files: 5 }, split: { lines: 400, files: 15 } });
-    assert.deepEqual([risk.unassigned, risk.zone_levels.shared, risk.zone_levels.code], ['High', 'High', 'Low'], 'dwa poziomy: Low i High');
+    assert.deepEqual([risk.unassigned, risk.zone_levels.shared, risk.zone_levels.code], ['Medium', 'Medium', 'Low'], 'trzy poziomy: Low, Medium i High');
+    assert.deepEqual([risk.zone_levels.security, risk.zone_levels.data, risk.zone_levels.factory], ['High', 'High', 'High']);
     assert.equal(risk.min_confidence, 0.8);
     assert.deepEqual(gates, { file_lines: { warn: 300, block: 500 }, function_lines: 50, complexity: 15, nesting: 4 });
     assert.equal(reviewers.perspectives.length, 5);
