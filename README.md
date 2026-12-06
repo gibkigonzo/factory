@@ -38,6 +38,7 @@ Potrzebujesz repo projektu na GitHubie (w prywatnym taśma zużywa minuty Action
 | Etykieta w issue | Znaczy |
 | --- | --- |
 | `idea` | notatka bez specu; z `refactor` albo `conventions` to propozycja refaktoru albo instrukcji z przeglądu architektury, a z `follow-up` uwagi z recenzji |
+| `design-system` | element wyglądu do dodania w Design Systemie; czyta je sesja z Design Systemem, nie taśma |
 | `ready` | spec gotowy; nadajesz ją Ty, uruchamia taśmę |
 | `queued` | czeka w kolejce; ruszy samo |
 | `planned` | plan jest; implementacja trwa albo PR jest otwarty |
@@ -274,7 +275,7 @@ Narzędzia spoza taśmy, np. aplikacja do prowadzenia projektów, czytają stan 
 - **Powód blokady:** każdy komentarz, z którym taśma dodaje etykietę `blocked`, ma blok `<!-- factory:blocked-reason {"stage", "reason", "at"} -->` (`stage`: `queue`, `plan` albo `implement`). Aktualny powód to najnowszy blok w issue.
 - **Brak wytycznej:** blok `<!-- factory:convention-gap {"stage", "gap", "at"} -->` w komentarzu planu, opisie PR albo raporcie (`stage`: `plan`, `implement` albo `review:<perspektywa>`). Notatka z propozycją instrukcji ma znacznik `<!-- factory:conventions -->`.
 - **Ocena ryzyka:** raport `<!-- factory:report -->` w PR z blokiem `<!-- factory:risk-data {"level", "split", "gates", "rules", "top"} -->`: `level` to `Low`, `Medium` albo `High`, `rules` to pięć reguł w stałej kolejności (`rule`, `name`, `level`, `reasons`), `gates` to `pass`, `warn` albo `block`, a `top` to najważniejszy powód. Wybiera go skrypt: blokada bramek, inaczej pierwszy powód pierwszej reguły z poziomem całej oceny, a przy samych Low „Wszystkie reguły dały Low”. Aktualny jest najnowszy raport od `github-actions[bot]`.
-- **Uwagi po pętli:** raport `<!-- factory:report -->` z blokiem `<!-- factory:follow-up [{…}] -->` (`perspective`, `severity`, `issue`, opcjonalnie `file`, `line`, `evidence`). Notatka po merge'u ma znacznik `<!-- factory:follow-up-note <numer PR> -->`, a zbiorcza notatka z drobiazgami `<!-- factory:follow-up-minor -->`.
+- **Uwagi po pętli:** raport `<!-- factory:report -->` z blokiem `<!-- factory:follow-up [{…}] -->` (`perspective`, `severity`, `issue`, opcjonalnie `file`, `line`, `evidence` i `kind`: `design-system` dla elementu do Design Systemu). Notatka po merge'u ma znacznik `<!-- factory:follow-up-note <numer PR> -->`, notatka `design-system` znacznik `<!-- factory:design-system-note <numer PR> -->`, a zbiorcza notatka z drobiazgami `<!-- factory:follow-up-minor -->`.
 - **Dziennik:** `journal.json` na gałęzi `factory-journal` (`updated`, `stopped`, `tasks`, `cost`, `rows`, `lineProblems`). Wiersz zadania ma `issue`, `pr`, `title`, `state`, `level` i `top` z ostatniej oceny, `rounds`, `readyAt`, `mergedAt`, `cost`, `output`, `stages`, `reviewers` i `usage`.
 - **Zatrzymanie taśmy:** otwarte issue z etykietą `factory:stopped`.
 

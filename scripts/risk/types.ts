@@ -46,6 +46,8 @@ export interface Review {
   convention_gap?: string;
   /** Elementy wzorca albo specu, których ten PR nie robi, a żadne zadanie ich nie obejmuje; po merge'u trafiają do notatki. */
   scope_gaps?: string[];
+  /** Nowe elementy wyglądu spoza Design Systemu (wariant komponentu, kolor, obrys); po merge'u trafiają do notatki `design-system`. */
+  design_system?: string[];
 }
 
 /** Dowody spoza diffu: CI, kryteria akceptacji, werdykty recenzentów, ocena zachowania. */

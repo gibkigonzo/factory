@@ -237,7 +237,7 @@ function run(command: string | undefined, rest: string[]): string {
       const report = comments.filter((c) => c.user?.login === 'github-actions[bot]' && c.body?.includes(REPORT_MARKER)).at(-1);
       const items = parseFollowUps(report?.body ?? '');
       const plan = followUpPlan({ pr, title: v.title, items, existing: bodies(required(v.raw, '--raw')), collective: bodies(v.previous) });
-      return plan.note || plan.minor ? JSON.stringify(plan) : '';
+      return plan.note || plan.minor || plan.design ? JSON.stringify(plan) : '';
     }
     case 'plan-comment':
       return planComment(json(required(v.plan, '--plan')) as Parameters<typeof planComment>[0], v.note, usageFile(v.usage), waiting(v.waiting));

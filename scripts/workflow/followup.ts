@@ -3,12 +3,15 @@
 // i niesie w ukrytym bloku. Po merge'u skrypt zakłada z uwag medium i poważniejszych osobną notatkę `idea` + `follow-up`,
 // a drobiazgi (low) dopisuje komentarzem do jednej zbiorczej notatki projektu, którą sesja backlogu domyślnie pomija.
 // Lekcja z aplikacji: w dwa dni powstało pięć osobnych notatek, prawie same drobiazgi w testach.
+// Nowe elementy wyglądu spoza Design Systemu idą do osobnej notatki `design-system`: Design System zmienia tylko właściciel
+// w Claude Design, więc notatka nie trafia na taśmę, tylko na listę sesji z Design Systemem.
 // Bez Claude: treść to uwagi z werdyktów recenzentów, więc trafia do komentarzy bez znaczników taśmy.
 
 import type { Finding, Review } from '../risk/types.ts';
 import { codeBlock, inert, SEVERITY } from './loop.ts';
 
 export const FOLLOW_UP_LABEL = 'follow-up';
+export const DESIGN_SYSTEM_LABEL = 'design-system';
 /** Znacznik zbiorczej notatki z drobnymi uwagami; jedna otwarta na projekt. */
 export const MINOR_MARKER = '<!-- factory:follow-up-minor -->';
 const MAJOR: readonly Finding['severity'][] = ['critical', 'high', 'medium'];
@@ -16,10 +19,14 @@ const BLOCK = /<!-- factory:follow-up (\[.*?\]) -->/s;
 
 export interface FollowUp extends Finding {
   perspective: string;
+  /** `design-system`: element wyglądu do dodania w Design Systemie, nie uwaga do poprawy. */
+  kind?: 'design-system';
 }
 
 /** Notatka po PR ma jeden znacznik z numerem PR, żeby ponowne uruchomienie nie zakładało jej drugi raz. */
 export const noteMarker = (pr: number) => `<!-- factory:follow-up-note ${pr} -->`;
+/** Znacznik notatki `design-system` po PR. */
+export const designMarker = (pr: number) => `<!-- factory:design-system-note ${pr} -->`;
 
 /**
  * Wszystkie uwagi z werdyktów, od najpoważniejszej, i luki zakresu: elementy wzorca albo specu, których PR nie robi,
@@ -28,16 +35,28 @@ export const noteMarker = (pr: number) => `<!-- factory:follow-up-note ${pr} -->
  * Lekcja z aplikacji: implementer uznał wiersze karty z makiety za poza zakresem, a żadne zadanie ich nie obejmowało.
  */
 export function remainingFindings(reviews: readonly Review[]): FollowUp[] {
-  const seen = new Set<string>();
-  const gaps = reviews.flatMap((review) =>
-    (review.scope_gaps ?? [])
-      .map((gap) => oneLine(gap))
-      .filter((gap) => gap && !seen.has(gap.toLowerCase()) && seen.add(gap.toLowerCase()))
-      .map((gap): FollowUp => ({ perspective: review.perspective, severity: 'medium', issue: `${SCOPE_GAP_PREFIX}${gap}` })),
+  const gaps = unique(reviews, (review) => review.scope_gaps).map(
+    ([perspective, gap]): FollowUp => ({ perspective, severity: 'medium', issue: `${SCOPE_GAP_PREFIX}${gap}` }),
   );
-  return [...reviews.flatMap((review) => review.findings.map((finding) => ({ perspective: review.perspective, ...finding }))), ...gaps]
+  const design = unique(reviews, (review) => review.design_system).map(
+    ([perspective, element]): FollowUp => ({ perspective, severity: 'medium', issue: element, kind: 'design-system' }),
+  );
+  return [...reviews.flatMap((review) => review.findings.map((finding) => ({ perspective: review.perspective, ...finding }))), ...gaps, ...design]
     .sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity));
 }
+
+/** Pozycje list z werdyktów jako [perspektywa, tekst], bez pustych i bez powtórzeń między recenzentami. */
+function unique(reviews: readonly Review[], list: (review: Review) => readonly string[] | undefined): [string, string][] {
+  const seen = new Set<string>();
+  return reviews.flatMap((review) =>
+    (list(review) ?? [])
+      .map((text) => oneLine(text))
+      .filter((text) => text && !seen.has(text.toLowerCase()) && seen.add(text.toLowerCase()))
+      .map((text): [string, string] => [review.perspective, text]),
+  );
+}
+
+const isDesign = (f: FollowUp) => f.kind === 'design-system';
 
 /** Początek treści luki zakresu w notatce: odróżnia ją od uwagi do poprawy. */
 export const SCOPE_GAP_PREFIX = 'Bez zadania (poza zakresem tego PR): ';
@@ -54,7 +73,7 @@ function where(f: Finding): string {
  * ani nie wstawi znacznika taśmy, a JSON dalej jest poprawny.
  */
 export function followUpBlock(items: readonly FollowUp[]): string {
-  const data = items.map(({ perspective, severity, issue, file, line, evidence }) => ({ perspective, severity, issue, file, line, evidence }));
+  const data = items.map(({ perspective, severity, issue, file, line, evidence, kind }) => ({ perspective, severity, issue, file, line, evidence, kind }));
   return `<!-- factory:follow-up ${JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e')} -->`;
 }
 
@@ -63,9 +82,10 @@ export function followUpSection(items: readonly FollowUp[]): string[] {
   if (items.length === 0) return [];
   return [
     `**Uwagi recenzentów, które zostały (${items.length}):**`,
-    ...items.map((f) => `- ${f.severity} · ${f.perspective}: ${inert(oneLine(f.issue))}${where(f)}`),
+    ...items.map((f) => `- ${isDesign(f) ? 'Design System' : f.severity} · ${f.perspective}: ${inert(oneLine(f.issue))}${where(f)}`),
     '',
     "Po merge'u fabryka zapisze uwagi medium i poważniejsze jako osobną notatkę `idea` + `follow-up`, a drobiazgi dopisze do zbiorczej notatki „Drobne uwagi recenzentów”.",
+    ...(items.some(isDesign) ? ['Nowe elementy wyglądu spoza Design Systemu trafią do notatki `design-system` na sesję z Design Systemem.'] : []),
     followUpBlock(items),
   ];
 }
@@ -78,7 +98,8 @@ const isFollowUp = (x: unknown): x is FollowUp => {
     (SEVERITY as readonly string[]).includes(String(f.severity)) &&
     (f.file === undefined || typeof f.file === 'string') &&
     (f.line === undefined || typeof f.line === 'number') &&
-    (f.evidence === undefined || typeof f.evidence === 'string')
+    (f.evidence === undefined || typeof f.evidence === 'string') &&
+    (f.kind === undefined || f.kind === 'design-system')
   );
 };
 
@@ -140,15 +161,32 @@ export function minorNote(): { title: string; body: string } {
   };
 }
 
+/** Notatka `design-system` po merge'u: nowe elementy wyglądu, które trzeba dodać w Design Systemie albo potwierdzić, że już tam są. */
+export function designNote(input: { pr: number; title?: string; items: readonly FollowUp[] }): { title: string; body: string } {
+  const suffix = input.title ? `: ${oneLine(input.title).slice(0, 80)}` : '';
+  const body = [
+    designMarker(input.pr),
+    `Nowe elementy wyglądu z PR #${input.pr}, których recenzent nie znalazł w motywie ani w makietach na gałęzi głównej. Fabryka zebrała je po scaleniu.`,
+    '',
+    ...input.items.map((f) => `- [ ] ${inert(oneLine(f.issue))}${where(f)} _(${f.perspective})_`),
+    '',
+    "_Do sesji z Design Systemem, nie na taśmę. Dodaj elementy w Claude Design (albo potwierdź, że już tam są), potem zgraj motyw i makiety z systemem zadaniem taśmy i zamknij notatkę z linkiem do niego._",
+    '',
+  ].join('\n');
+  return { title: `Do Design Systemu po PR #${input.pr}${suffix}`, body };
+}
+
 export interface FollowUpPlan {
   /** Osobna notatka z uwagami medium i poważniejszymi. */
   note?: { title: string; body: string };
+  /** Notatka `design-system` z nowymi elementami wyglądu. */
+  design?: { title: string; body: string };
   /** Drobiazgi do zbiorczej notatki: komentarz oraz tytuł i treść notatki, gdy żadna nie jest otwarta. */
   minor?: { comment: string; title: string; body: string };
 }
 
 /**
- * Co zrobić z uwagami po merge'u. existing: treść issue z etykietą follow-up (osobna notatka tego PR już jest),
+ * Co zrobić z uwagami po merge'u. existing: treść issue z etykietą follow-up albo design-system (notatka tego PR już jest),
  * collective: komentarze otwartej zbiorczej notatki (drobiazgi tego PR już są). Ponowny przebieg niczego nie dubluje.
  */
 export function followUpPlan(input: {
@@ -159,9 +197,14 @@ export function followUpPlan(input: {
   collective: readonly string[];
 }): FollowUpPlan {
   const marker = noteMarker(input.pr);
-  const major = input.items.filter((f) => MAJOR.includes(f.severity));
-  const minor = input.items.filter((f) => !MAJOR.includes(f.severity));
+  const findings = input.items.filter((f) => !isDesign(f));
+  const design = input.items.filter(isDesign);
+  const major = findings.filter((f) => MAJOR.includes(f.severity));
+  const minor = findings.filter((f) => !MAJOR.includes(f.severity));
   const result: FollowUpPlan = {};
+  if (design.length > 0 && !input.existing.some((body) => body.includes(designMarker(input.pr)))) {
+    result.design = designNote({ pr: input.pr, title: input.title, items: design });
+  }
   if (major.length > 0 && !input.existing.some((body) => body.includes(marker))) {
     result.note = followUpNote({ pr: input.pr, title: input.title, items: major });
   }
