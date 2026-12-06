@@ -277,6 +277,12 @@ export interface GateException {
   reason: string;
 }
 
+export interface ZoneSource {
+  zone: string;
+  glob: string;
+  layer: string;
+}
+
 /** Konfiguracja po złożeniu warstw i uzupełnieniu pustych list. */
 export interface FactoryConfig {
   project: string;
@@ -287,6 +293,9 @@ export interface FactoryConfig {
    * `ecosystems` to kolejne menedżery pakietów (np. cargo), a `features` to ich flaga funkcji pakietu (np. --features). */
   dependencies: { add?: string; add_dev?: string; ecosystems?: Record<string, EcosystemCommands> };
   zones: Record<string, string[]>;
+  /** Skąd pochodzi każdy wzorzec strefy: `base`, nazwa presetu albo `project`. Uzupełnia loader, nie factory.yml;
+   * reguła stref daje pierwszeństwo wpisom projektu (scripts/risk/rules.ts). */
+  zone_sources?: ZoneSource[];
   /** Testy spoza ścieżek strefy, które ją sprawdzają, np. e2e dla stron i układu (reguła 3). */
   zone_tests: Record<string, string[]>;
   files: Record<FileClass, string[]>;

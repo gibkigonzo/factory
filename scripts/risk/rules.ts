@@ -1,7 +1,7 @@
 // Reguły ryzyka 1–4 (reguła 5 jest w evidence-rule.ts). Każda zwraca poziom i uzasadnienie; wynik zmiany to maksimum z reguł.
 
 import type { FactoryConfig, Level } from '../config/spec.ts';
-import { matchesAny } from './glob.ts';
+import { matchesAny, matchesGlob } from './glob.ts';
 import { maxLevel, rank } from './types.ts';
 import type { ChangedFile, Evidence, RuleResult } from './types.ts';
 
@@ -10,16 +10,42 @@ const MAX_LISTED = 10;
 export interface ZoneMatch {
   zone?: string;
   level: Level;
+  /** Wpis projektu zastąpił wyższą strefę z presetu, np. `shared z presetu web`. */
+  replaced?: string;
 }
 
-/** Strefa pliku: najwyższa z pasujących; ścieżka spoza mapy dostaje poziom `risk.unassigned`. */
+/** Strefy, których wpis projektu nie obniża: bramki fabryki i bezpieczeństwo. */
+export const PROTECTED_ZONES = ['factory', 'security'];
+
+/** Konkretność wzorca: liczba segmentów ścieżki bez `*` i `?`, np. `src/lib/**` → 2, `src/**` → 1, wzorzec zaczynający się od `**` z samą nazwą pliku → 0. */
+export function globSpecificity(glob: string): number {
+  return glob.split('/').filter((segment) => !/[*?]/.test(segment)).length;
+}
+
+/**
+ * Strefa pliku. Bez wpisu projektu: najwyższa z pasujących. Wpis w factory.yml projektu wygrywa ze strefą z presetu
+ * także wtedy, gdy jest niższy, ale tylko gdy wzorzec projektu jest co najmniej tak konkretny jak wzorzec presetu
+ * i strefa presetu nie jest chroniona (PROTECTED_ZONES). Ścieżka spoza mapy dostaje poziom `risk.unassigned`.
+ */
 export function zoneOf(path: string, config: FactoryConfig): ZoneMatch {
-  let best: ZoneMatch | undefined;
-  for (const [zone, level] of Object.entries(config.risk.zone_levels)) {
-    if (!matchesAny(path, config.zones[zone] ?? [])) continue;
-    if (!best || rank(level) > rank(best.level)) best = { zone, level };
+  const levels = config.risk.zone_levels;
+  const sources = config.zone_sources ?? Object.entries(config.zones).flatMap(([zone, globs]) => globs.map((glob) => ({ zone, glob, layer: 'preset' })));
+  const matches = sources.filter((s) => s.zone in levels && matchesGlob(path, s.glob));
+  const highest = (list: typeof matches): ZoneMatch | undefined =>
+    list.reduce<ZoneMatch | undefined>((best, m) => (!best || rank(levels[m.zone]!) > rank(best.level) ? { zone: m.zone, level: levels[m.zone]! } : best), undefined);
+  const own = matches.filter((m) => m.layer === 'project');
+  const project = highest(own);
+  if (!project) return highest(matches) ?? { level: config.risk.unassigned };
+  const specificity = Math.max(...own.filter((m) => m.zone === project.zone).map((m) => globSpecificity(m.glob)));
+  const kept: typeof matches = [];
+  const replaced: string[] = [];
+  for (const m of matches.filter((x) => x.layer !== 'project' && rank(levels[x.zone]!) > rank(project.level))) {
+    if (PROTECTED_ZONES.includes(m.zone) || globSpecificity(m.glob) > specificity) kept.push(m);
+    else replaced.push(`${m.zone} z presetu ${m.layer}`);
   }
-  return best ?? { level: config.risk.unassigned };
+  const preset = highest(kept);
+  if (preset && rank(preset.level) > rank(project.level)) return preset;
+  return replaced.length ? { ...project, replaced: [...new Set(replaced)].join(', ') } : project;
 }
 
 function touchedPaths(files: readonly ChangedFile[]): string[] {
@@ -44,7 +70,7 @@ function ruleZone(path: string, config: FactoryConfig): ZoneMatch {
 export function zonesRule(files: readonly ChangedFile[], config: FactoryConfig): RuleResult {
   const matches = touchedPaths(files).map((path) => ({ path, ...ruleZone(path, config) }));
   const level = maxLevel(matches.map((m) => m.level));
-  const top = matches.filter((m) => m.level === level).map((m) => `${m.path}: ${m.zone ? `strefa ${m.zone}` : 'poza mapą stref'}`);
+  const top = matches.filter((m) => m.level === level).map((m) => `${m.path}: ${m.zone ? `strefa ${m.zone}${m.replaced ? ` (projekt zastępuje ${m.replaced})` : ''}` : 'poza mapą stref'}`);
   const reasons = matches.length === 0 ? ['brak zmienionych plików'] : listed(top);
   return { rule: 'zones', name: 'Strefy', level, reasons };
 }

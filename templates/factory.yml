@@ -29,7 +29,7 @@ dependencies:
   #     features: --features    # flaga funkcji pakietu; planer podaje je w polu features
   #     target: --target        # flaga platformy pakietu, np. tylko dla Androida; planer podaje ją w polu target
 
-zones:                             # dopisuje ścieżki do stref z base i presetów
+zones:                             # dopisuje ścieżki do stref; wpis projektu wygrywa ze strefą presetu (poza factory i security)
   data: ["migrations/**", "src/db/schema/**"]
   security: ["src/payments/**"]
   shared: ["src/lib/**", "src/store/**"]
