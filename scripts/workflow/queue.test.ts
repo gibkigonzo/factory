@@ -123,6 +123,31 @@ describe('kolejka zadań', () => {
     assert.deepEqual(gate(5, [], queue({ active: [task(5, 'a')] }), 1), { action: 'plan' }, 'nowy plan zadania nie czeka na siebie');
   });
 
+  it('dwa zadania z planem zwolnione naraz ze wspólnymi plikami: rusza niższe, wyższe czeka tylko na nie', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory-replan-'));
+    try {
+      const labels = (...names: string[]) => names.map((name) => ({ name }));
+      writeFileSync(join(dir, 'issues.json'), JSON.stringify([
+        { number: 81, labels: labels('planned', 'ready') },
+        { number: 98, labels: labels('planned', 'ready') },
+      ]));
+      mkdirSync(join(dir, 'comments'));
+      const plan = (files: string[]) => [{ body: planComment({ decision: 'planned', summary: 's', expected_level: 'Low', size: { lines: 1, files: 1 }, files } as never), user: { login: 'github-actions[bot]' } }];
+      writeFileSync(join(dir, 'comments', '81.json'), JSON.stringify(plan(['src/TaskCard.tsx', 'e2e/board.spec.ts'])));
+      writeFileSync(join(dir, 'comments', '98.json'), JSON.stringify(plan(['src/TaskCard.tsx'])));
+      const state = queueState(dir);
+      assert.deepEqual(state.active, [], 'zadanie, które dostaje nowy plan, nie jest w toku');
+      assert.deepEqual(state.planning, [81, 98]);
+      assert.deepEqual(admitPlan({ issue: 81, files: ['src/TaskCard.tsx'] }, queueState(dir, 81), 2), { start: true });
+      assert.deepEqual(admitPlan({ issue: 98, files: ['src/TaskCard.tsx'] }, queueState(dir, 98), 2), {
+        start: false,
+        reason: 'Czeka na #81: wspólne pliki `src/TaskCard.tsx`.',
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('stan z danych API: w toku, czekające i zakończone', () => {
     const dir = mkdtempSync(join(tmpdir(), 'factory-queue-'));
     try {
@@ -141,6 +166,7 @@ describe('kolejka zadań', () => {
         { number: 16, labels: labels('rejected'), body: '## Zależy od: #2' },
         { number: 20, labels: labels('split') },
         { number: 24, labels: labels('ready'), body: '## Zależy od: #2' }, // ready, ale czeka na #2: planu teraz nie dostanie
+        { number: 25, labels: labels('planned', 'ready') }, // zwolnione z kolejki z planem: nowy plan, nie zadanie w toku
       ]));
       writeFileSync(join(dir, 'closed.json'), JSON.stringify([
         { number: 21, state: 'closed', state_reason: 'completed' },
@@ -172,7 +198,7 @@ describe('kolejka zadań', () => {
         { issue: 3, files: ['app/app.vue'], planned: true, approved: true, dependsOn: [] },
         { issue: 14, files: [], planned: false, approved: false, dependsOn: [2, 20, 21, 22, 23] },
       ]);
-      assert.deepEqual(state.planning, [7], '#24 z ready czeka na zależność, więc nie zajmuje miejsca w limicie');
+      assert.deepEqual(state.planning, [7, 25], '#24 z ready czeka na zależność, więc nie zajmuje miejsca w limicie');
       assert.deepEqual(state.dependencies, { 2: 'open', 20: 'dropped', 21: 'done', 22: 'dropped', 23: 'open' });
       assert.deepEqual(closedDependencies(dir), [21, 22, 23], 'stan otwartych zna lista issue; zamknięte pobiera queue-raw.sh');
       assert.deepEqual(queueState(dir, 3).waiting.map((t) => t.issue), [14], 'pomija issue, o którym właśnie decyduje plan');
