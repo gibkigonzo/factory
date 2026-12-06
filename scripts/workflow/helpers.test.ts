@@ -13,7 +13,7 @@ import { toJsonSchema } from './jsonschema.ts';
 import { branchName, implementerTools, pathProblems } from './patch.ts';
 import { assessPrompt, changedFiles, guidelinesTask, implementPrompt, planPrompt, reviewPrompt } from './prompts.ts';
 import { blockedReasonBlock, latestMarked, lineProblemBlock, parseBlockedReasons, parseLineProblems, parseQuestions, planComment, PLAN_MARKER, prBody, questionLines } from './render.ts';
-import { renderReport, REPORT_MARKER } from './report.ts';
+import { parseRiskData, renderReport, REPORT_MARKER, topReason } from './report.ts';
 import { parseDependencies, parseSpec, resolveSplitDependencies } from './spec.ts';
 import { configWith, fullEvidence } from '../risk/fixtures.ts';
 import type { Assessment } from '../risk/types.ts';
@@ -559,6 +559,30 @@ describe('teksty publikowane przez workflow', () => {
     assert.match(report, /1\. \*\*Strefy: High\*\*\n {3}- src\/lib\/a\.ts: strefa shared/);
     assert.match(report, /\*\*Pominięte:\*\* ux-visual \(nie dotyczy\)/);
     assert.match(report, /fabryka niczego nie scala/);
+  });
+
+  it('blok oceny ryzyka dla narzędzi: reguły, powody i najważniejszy powód wybrany przez skrypt', () => {
+    const rules: Assessment['rules'] = [
+      { rule: 'zones', name: 'Strefy', level: 'Low', reasons: ['zmiany tylko w strefie code'] },
+      { rule: 'size', name: 'Rozmiar', level: 'High', reasons: ['kod produkcyjny: zmienionych linii: 282, plików: 7', 'progi: Low do 100 linii'] },
+      { rule: 'evidence', name: 'Dowody', level: 'High', reasons: ['brak dowodu <kryterium> -->'] },
+    ];
+    const high: Assessment = { level: 'High', split: false, rules, gates: { status: 'pass', findings: [] } };
+    const report = renderReport(high);
+    assert.match(report, /\*\*Najważniejszy powód:\*\* Rozmiar: kod produkcyjny: zmienionych linii: 282, plików: 7/);
+    const data = parseRiskData(report);
+    assert.equal(data?.level, 'High');
+    assert.equal(data?.gates, 'pass');
+    assert.deepEqual(data?.rules.map((r) => `${r.rule}:${r.level}`), ['zones:Low', 'size:High', 'evidence:High']);
+    assert.equal(data?.rules[2]?.reasons[0], 'brak dowodu <kryterium> -->');
+    assert.equal(data?.top, 'Rozmiar: kod produkcyjny: zmienionych linii: 282, plików: 7');
+    assert.equal(report.match(/<!-- factory:risk-data .*? -->/)?.[0].includes('<kryterium>'), false, 'treść nie zamyka komentarza HTML');
+
+    const low: Assessment = { level: 'Low', split: false, rules: [rules[0]!], gates: { status: 'pass', findings: [] } };
+    assert.equal(topReason(low), 'Wszystkie reguły dały Low');
+    const blocked: Assessment = { ...low, gates: { status: 'block', findings: [{ path: 'src/a.ts', status: 'block', message: 'plik ma 900 linii' } as never] } };
+    assert.equal(topReason(blocked), 'bramki jakości blokują merge: src/a.ts – plik ma 900 linii');
+    assert.equal(parseRiskData('<!-- factory:risk-data {zły} -->'), undefined);
   });
 });
 

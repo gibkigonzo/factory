@@ -187,6 +187,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 
 - Powód blokady i nowe zależności z planu mają własne bloki (`factory:blocked-reason`, `factory:plan-data`), opisane w README razem z innymi formatami. Każde miejsce, które dodaje etykietę `blocked`, dopisuje blok; workflowy bez skryptów fabryki składają go tym samym filtrem `jq`, a test pilnuje, że filtr jest jeden.
 - Pytanie do właściciela też ma blok (`factory:question`): plan i blokada implementera dopisują go pod tekstem pytania. Lekcja z aplikacji: spec ekranu zadania kazał czytać pytanie „według formatu z README”, a README go nie opisywało.
+- Ocena ryzyka ma blok `factory:risk-data` z regułami, powodami i najważniejszym powodem (6 grudnia 2026). Najważniejszy powód wybiera skrypt według stałej reguły, a nie model ani aplikacja, i raport pokazuje go też właścicielowi. Lekcja z aplikacji: planer karty „Ryzyko” wstrzymał plan pytaniem, bo reguły były tylko w Markdownie raportu, a pola z najważniejszym powodem nie było nigdzie.
 - Pełny plan zostaje w bloku JSON komentarza, ale to wyjście agenta, a nie kontrakt. Lekcja z aplikacji: implementer tablicy pominął stopki „nowe zależności: N” i powód blokady z makiety, bo README nie opisywało, skąd je czytać, a powód był tylko wolnym tekstem w kilku różnych komentarzach.
 
 ## Otwarte pytania
