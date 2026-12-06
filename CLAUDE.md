@@ -106,6 +106,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 
 - Decyzja zapada tam, gdzie jest już konkretna. Architekturę ogólną (warstwy, granice, gdzie co leży) ustala `factory-init`. Model danych ustala sesja backlogu dla paczki: spec-writer proponuje encje, relacje i źródło prawdy, właściciel zatwierdza je z paczką, a pierwsze zadanie dopisuje je do `CLAUDE.md`. Nowa encja albo moduł zgodne ze specem trafiają do `CLAUDE.md` w tym samym PR, a zmiana modelu albo granic modułów, której spec nie przesądza, to pytanie w planie.
 - Planer rozpisuje każde kryterium na 1–4 przypadki testowe (sytuacja → wynik), implementer zaczyna od nich, a recenzent testów je rozlicza. Lekcja z aplikacji: nieprecyzyjne kryteria („6 px poza każdą krawędzią” przy przyciskach 8 px od siebie, dostępność `/plan`) wychodziły dopiero w trzeciej rundzie poprawek.
+- Projekt rozwiązania wynika ze specu i konwencji, a nie z progu Low (6 grudnia 2026). Planer celuje w Low tylko zakresem zmiany; obejście strefy (kopia zamiast wspólnego komponentu) to błąd planu, a `maintainability` zgłasza je jako `medium`. Inaczej fabryka uczyłaby się omijać własne strefy: poziom ryzyka ma opisywać zmianę, a nie nią sterować. Lekcja z aplikacji: planer karty ryzyka odrzucił wspólną odznakę z `CLAUDE.md` projektu, „bo `src/components/**` podniósłby zadanie do High”.
 - Odrzucone: model danych i mapa modułów w `factory-init` (na starcie projektu to spekulacja, z którą walczą kolejne zadania) i testy zatwierdzane przez właściciela przed kodem (za ciężkie na telefon).
 
 ### Koszt (7 listopada 2026)
