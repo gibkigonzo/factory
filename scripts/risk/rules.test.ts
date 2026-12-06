@@ -7,35 +7,36 @@ import { behaviorRule, globSpecificity, sizeRule, testsRule, zoneOf, zonesRule }
 const config = configWith();
 
 describe('reguła 1: strefy', () => {
-  it('zwykły kod to Low, logika współdzielona High', () => {
+  it('zwykły kod to Low, logika współdzielona Medium, bezpieczeństwo High', () => {
     assert.equal(zonesRule([changed('src/components/Button.vue')], config).level, 'Low');
-    assert.equal(zonesRule([changed('src/lib/api.ts')], config).level, 'High');
+    assert.equal(zonesRule([changed('src/lib/api.ts')], config).level, 'Medium');
+    assert.equal(zonesRule([changed('src/auth/session.ts')], config).level, 'High');
   });
 
-  it('preset nuxt: komponenty i strony Low, serwer, composables i middleware High', () => {
+  it('preset nuxt: komponenty i strony Low, serwer i composables Medium, middleware High', () => {
     const nuxt = loadConfig('project: x\nextends: [base, typescript, web, nuxt]\ncommands: { test: t, build: b }\n', 'factory.yml');
     assert.ok(nuxt.ok, nuxt.ok ? '' : nuxt.errors.join('\n'));
     const level = (path: string) => zoneOf(path, nuxt.config).level;
     assert.equal(level('app/components/SiteHeader.vue'), 'Low');
     assert.equal(level('app/pages/index.vue'), 'Low');
-    assert.equal(level('app/composables/useCart.ts'), 'High');
-    assert.equal(level('app/app.vue'), 'High');
-    assert.equal(level('server/api/products.get.ts'), 'High');
-    assert.equal(level('nuxt.config.ts'), 'High');
+    assert.equal(level('app/composables/useCart.ts'), 'Medium');
+    assert.equal(level('app/app.vue'), 'Medium');
+    assert.equal(level('server/api/products.get.ts'), 'Medium');
+    assert.equal(level('nuxt.config.ts'), 'Medium');
     assert.equal(level('app/middleware/auth.ts'), 'High');
     assert.equal(level('server/middleware/log.ts'), 'High');
   });
 
-  it('plik testów spoza mapy stref liczy się jak code, inna ścieżka spoza mapy dostaje High', () => {
+  it('plik testów spoza mapy stref liczy się jak code, inna ścieżka spoza mapy dostaje Medium', () => {
     const result = zonesRule([changed('e2e/header.spec.ts'), changed('tests/naming.test.ts')], config);
     assert.equal(result.level, 'Low');
     assert.deepEqual(result.reasons, ['e2e/header.spec.ts: strefa code', 'tests/naming.test.ts: strefa code']);
-    assert.equal(zonesRule([changed('e2e/header.spec.ts'), changed('scripts/x.sh')], config).level, 'High');
+    assert.equal(zonesRule([changed('e2e/header.spec.ts'), changed('scripts/x.sh')], config).level, 'Medium');
   });
 
-  it('ścieżka spoza mapy stref dostaje High', () => {
+  it('ścieżka spoza mapy stref dostaje Medium', () => {
     const result = zonesRule([changed('scripts/deploy.sh')], config);
-    assert.equal(result.level, 'High');
+    assert.equal(result.level, 'Medium');
     assert.deepEqual(result.reasons, ['scripts/deploy.sh: poza mapą stref']);
   });
 
@@ -62,12 +63,13 @@ describe('reguła 1: strefy', () => {
 });
 
 describe('reguła 2: zachowanie i odwracalność', () => {
-  it('brak oceny nie pozwala na Low', () => {
-    assert.equal(behaviorRule({}).level, 'High');
+  it('brak oceny daje Medium', () => {
+    assert.equal(behaviorRule({}).level, 'Medium');
   });
 
   it('przyjmuje poziom oceniacza', () => {
     assert.equal(behaviorRule({ behavior: { level: 'High', reason: 'zmienia liczenie kwot' } }).level, 'High');
+    assert.equal(behaviorRule({ behavior: { level: 'Medium', reason: 'zmienia obsługę błędów' } }).level, 'Medium');
     assert.equal(behaviorRule({ behavior: { level: 'Low', reason: 'tylko wygląd' } }).level, 'Low');
   });
 
@@ -79,9 +81,9 @@ describe('reguła 2: zachowanie i odwracalność', () => {
 });
 
 describe('reguła 3: brak testów', () => {
-  it('kod bez testów nie ma Low: zwykły kod i logika współdzielona bez testów to High', () => {
-    assert.equal(testsRule([changed('src/components/A.vue')], [], config).level, 'High');
-    assert.equal(testsRule([changed('src/lib/a.ts')], [], config).level, 'High');
+  it('kod bez testów nie ma Low: zwykły kod i logika współdzielona bez testów to Medium', () => {
+    assert.equal(testsRule([changed('src/components/A.vue')], [], config).level, 'Medium');
+    assert.equal(testsRule([changed('src/lib/a.ts')], [], config).level, 'Medium');
   });
 
   it('strefa z testami nie podnosi poziomu', () => {
@@ -91,7 +93,7 @@ describe('reguła 3: brak testów', () => {
 
   it('testy w osobnym katalogu liczą się, gdy projekt przypisze go do strefy', () => {
     const repo = ['e2e/home.spec.ts'];
-    assert.equal(testsRule([changed('src/components/A.vue')], repo, config).level, 'High');
+    assert.equal(testsRule([changed('src/components/A.vue')], repo, config).level, 'Medium');
     const mapped = configWith('zones:\n  code: ["e2e/**"]\n');
     assert.equal(testsRule([changed('src/components/A.vue')], repo, mapped).level, 'Low');
   });
@@ -99,12 +101,12 @@ describe('reguła 3: brak testów', () => {
   it('zone_tests wskazuje testy, które sprawdzają strefę spoza jej ścieżek', () => {
     const repo = ['qa/home.spec.ts', 'qa/README.md'];
     const files = [changed('src/components/A.vue'), changed('src/app.ts')];
-    assert.equal(testsRule(files, repo, config).level, 'High');
+    assert.equal(testsRule(files, repo, config).level, 'Medium');
     const mapped = configWith('zone_tests:\n  code: ["qa/**"]\n  shared: ["qa/**"]\n');
     assert.equal(testsRule(files, repo, mapped).level, 'Low');
     const onlyCode = configWith('zone_tests:\n  code: ["qa/**"]\n');
     assert.deepEqual(testsRule(files, repo, onlyCode).reasons, ['strefa shared nie ma testów, więc nie ma Low: src/app.ts']);
-    assert.equal(testsRule(files, ['qa/README.md'], mapped).level, 'High', 'liczą się tylko pliki testów');
+    assert.equal(testsRule(files, ['qa/README.md'], mapped).level, 'Medium', 'liczą się tylko pliki testów');
   });
 
   it('nie dotyczy plików, które nie są kodem, samych testów ani ścieżek spoza mapy', () => {
@@ -181,7 +183,7 @@ describe('aplikacja Tauri: presety rust i tauri', () => {
 
   it('testy Rusta w osobnym pliku tests.rs dają strefie testy, a test w pliku kodu nie', () => {
     const files = [changed('src-tauri/src/board/status.rs')];
-    assert.equal(testsRule(files, ['src-tauri/src/board/status.rs'], tauri).level, 'High');
+    assert.equal(testsRule(files, ['src-tauri/src/board/status.rs'], tauri).level, 'Medium');
     assert.equal(testsRule(files, ['src-tauri/src/board/status.rs', 'src-tauri/src/board/tests.rs'], tauri).level, 'Low');
     assert.ok(tauri.files.lockfiles.includes('**/Cargo.lock'));
     assert.ok(tauri.protected_files.includes('**/keystore.properties'));
@@ -193,14 +195,14 @@ describe('reguła 4: rozmiar', () => {
   const lines = (count: number, files = 1) =>
     Array.from({ length: files }, (_, i) => changed(`src/components/F${i}.vue`, { additions: i === 0 ? count - (files - 1) : 1 }));
 
-  it('progi Low: 100 linii i 5 plików', () => {
+  it('progi Low: 100 linii i 5 plików, powyżej Medium', () => {
     assert.equal(sizeRule(lines(100, 5), config).level, 'Low');
-    assert.equal(sizeRule(lines(101, 5), config).level, 'High');
-    assert.equal(sizeRule(lines(10, 6), config).level, 'High');
+    assert.equal(sizeRule(lines(101, 5), config).level, 'Medium');
+    assert.equal(sizeRule(lines(10, 6), config).level, 'Medium');
   });
 
-  it('próg podziału: 400 linii i 15 plików, większa zmiana wraca do podziału', () => {
-    assert.deepEqual(pick(sizeRule(lines(400, 15), config)), ['High', false]);
+  it('próg podziału: do 400 linii i 15 plików Medium, większa zmiana High i wraca do podziału', () => {
+    assert.deepEqual(pick(sizeRule(lines(400, 15), config)), ['Medium', false]);
     assert.deepEqual(pick(sizeRule(lines(401, 15), config)), ['High', true]);
     assert.deepEqual(pick(sizeRule(lines(20, 16), config)), ['High', true]);
   });
@@ -211,7 +213,7 @@ describe('reguła 4: rozmiar', () => {
   });
 
   it('linie usunięte też się liczą', () => {
-    assert.equal(sizeRule([changed('src/a.ts', { additions: 60, deletions: 41 })], config).level, 'High');
+    assert.equal(sizeRule([changed('src/a.ts', { additions: 60, deletions: 41 })], config).level, 'Medium');
   });
 
   it('testy, lockfile, pliki generowane i tłumaczenia się nie liczą', () => {
@@ -229,7 +231,7 @@ describe('reguła 4: rozmiar', () => {
 
   it('plik binarny liczy się jako plik bez linii', () => {
     const images = Array.from({ length: 6 }, (_, i) => changed(`public/${i}.png`, { binary: true, additions: 0 }));
-    assert.equal(sizeRule(images, config).level, 'High');
+    assert.equal(sizeRule(images, config).level, 'Medium');
   });
 });
 

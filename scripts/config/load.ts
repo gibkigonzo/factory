@@ -173,6 +173,13 @@ function checkBaseThresholds(data: Obj, out: Issue[]): void {
   }
 }
 
+/** Wytyczne z presetu leżą w repo fabryki, a nie w projekcie: znacznik mówi o tym promptom i przeglądowi instrukcji. */
+function markFactoryGuidelines(layer: Layer): Layer {
+  const list = layer.data.guidelines;
+  if (!Array.isArray(list)) return layer;
+  return { ...layer, data: { ...layer.data, guidelines: list.map((g) => (isObject(g) ? { ...g, factory: true } : g)) } };
+}
+
 function loadPresets(project: Layer, presets: PresetSource, errors: string[]): Layer[] {
   const names = project.data.extends;
   if (!Array.isArray(names) || !names.every((n) => typeof n === 'string')) return [];
@@ -193,7 +200,7 @@ function loadPresets(project: Layer, presets: PresetSource, errors: string[]): L
       return;
     }
     const layer = parseLayer(text, `presets/${name}.yml`, name === 'base' ? 'base' : 'preset', errors);
-    if (layer) layers.push(layer);
+    if (layer) layers.push(markFactoryGuidelines(layer));
   });
   return layers;
 }

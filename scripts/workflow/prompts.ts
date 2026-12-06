@@ -48,11 +48,23 @@ export function changedFiles(patch: string): string[] {
  */
 export function guidelinesTask(guidelines: readonly Guideline[], changed?: readonly string[]): string[] {
   const relevant = changed ? guidelines.filter((g) => changed.some((f) => matchesAny(f, g.paths))) : guidelines;
-  if (!relevant.length) return [];
-  const list = relevant.map((g) => `\`${g.path}\` (${g.about}; ścieżki: ${g.paths.map((p) => `\`${p}\``).join(', ')})`).join('; ');
-  return [
-    `Wytyczne projektu w katalogu roboczym: ${list}. Przeczytaj te, których ścieżek dotyczy ${changed ? 'zmiana' : 'zadanie'}. To zasady właściciela: mają pierwszeństwo przed ogólnymi regułami i Twoją domyślną praktyką, a zgodność z nimi nie jest błędem.`,
-  ];
+  const paths = (g: Guideline) => g.paths.map((p) => `\`${p}\``).join(', ');
+  const own = relevant.filter((g) => !g.factory);
+  // Wytyczne typu projektu z presetu leżą w repo fabryki, którego agent nie ma, więc ich treść idzie w prompcie.
+  const preset = relevant.filter((g) => g.factory && existsSync(join(ROOT, g.path)));
+  const lines: string[] = [];
+  if (own.length) {
+    const list = own.map((g) => `\`${g.path}\` (${g.about}; ścieżki: ${paths(g)})`).join('; ');
+    lines.push(
+      `Wytyczne projektu w katalogu roboczym: ${list}. Przeczytaj te, których ścieżek dotyczy ${changed ? 'zmiana' : 'zadanie'}. To zasady właściciela: mają pierwszeństwo przed ogólnymi regułami i Twoją domyślną praktyką, a zgodność z nimi nie jest błędem.`,
+    );
+  }
+  for (const g of preset) {
+    lines.push(
+      `Wytyczne typu projektu z fabryki (${g.about}; ścieżki: ${paths(g)}), stosujesz je, gdy ${changed ? 'zmiana' : 'zadanie'} dotyczy tych ścieżek; wytyczne projektu mają przed nimi pierwszeństwo:\n\n${body(g.path)}`,
+    );
+  }
+  return lines;
 }
 
 function task(lines: readonly string[]): string {

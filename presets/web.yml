@@ -52,3 +52,9 @@ files:
     - ".output/**"
     - ".astro/**"
     - ".svelte-kit/**"
+
+# Wytyczne typu projektu: plik leży w repo fabryki; projekt dopisuje własne w factory.yml.
+guidelines:
+  - path: presets/guidelines/web-mockups.md
+    paths: ["design/**", "src/**/*.css", "src/**/*.vue", "src/**/*.tsx", "src/**/*.svelte"]
+    about: makiety widoków i Design System

@@ -232,6 +232,17 @@ describe('wytyczne projektu w promptach', () => {
     assert.deepEqual(guidelinesTask([ui], ['README.md']), [], 'PR spoza ścieżek: bez linii');
   });
 
+  it('wytyczne typu projektu z presetu idą z treścią w prompcie, bo plik leży w repo fabryki', () => {
+    const mockups = { path: 'presets/guidelines/web-mockups.md', paths: ['design/**'], about: 'makiety', factory: true };
+    const plan = guidelinesTask([ui, mockups]).join('\n');
+    assert.match(plan, /`design\/guidelines\.md`/);
+    assert.match(plan, /Wytyczne typu projektu z fabryki \(makiety; ścieżki: `design\/\*\*`\)/);
+    assert.match(plan, /Makiety widoków to HTML w `design\/`/);
+    assert.doesNotMatch(plan, /presets\/guidelines/, 'agent nie dostaje ścieżki, której nie ma w projekcie');
+    assert.deepEqual(guidelinesTask([mockups], ['src/a.ts']), [], 'recenzja spoza ścieżek: bez treści');
+    assert.deepEqual(guidelinesTask([{ ...mockups, path: 'presets/guidelines/brak.md' }]), [], 'brak pliku: bez treści');
+  });
+
   it('czytają wytyczne z config.json w katalogu danych', () => {
     const work = mkdtempSync(join(tmpdir(), 'factory-guidelines-'));
     try {
@@ -585,7 +596,8 @@ describe('teksty publikowane przez workflow', () => {
     assert.match(report, /\*\*Poziom ryzyka: High\*\*/);
     assert.match(report, /1\. \*\*Strefy: High\*\*\n {3}- src\/lib\/a\.ts: strefa shared/);
     assert.match(report, /\*\*Pominięte:\*\* ux-visual \(nie dotyczy\)/);
-    assert.match(report, /fabryka niczego nie scala/);
+    assert.match(report, /\*\*Poziom ryzyka: High\*\* \(wymaga dokładnego sprawdzenia\)/);
+    assert.match(report, /Fabryka niczego nie scala/);
   });
 
   it('blok oceny ryzyka dla narzędzi: reguły, powody i najważniejszy powód wybrany przez skrypt', () => {

@@ -14,7 +14,7 @@ type Job = { permissions?: Record<string, string>; steps?: Step[]; uses?: string
 type Workflow = { permissions?: unknown; on: unknown; jobs: Record<string, Job> };
 
 const DIR = join(ROOT, '.github/workflows');
-const STAGES = ['plan', 'implement', 'review', 'risk', 'merge', 'journal', 'queue', 'commands', 'architecture'];
+const STAGES = ['plan', 'implement', 'review', 'risk', 'journal', 'queue', 'commands', 'architecture'];
 const REUSABLE = ['pipeline', ...STAGES];
 const read = (path: string) => readFileSync(path, 'utf8');
 const workflows = Object.fromEntries(
@@ -77,8 +77,8 @@ describe('workflowy fabryki', () => {
     }
   }
 
-  it('merger i dziennik działają bez Claude: decyduje i liczy skrypt', () => {
-    for (const name of ['merge', 'journal']) {
+  it('dziennik działa bez Claude: liczy skrypt', () => {
+    for (const name of ['journal']) {
       for (const [jobName, job] of Object.entries(workflows[name]!.data.jobs)) assert.ok(!usesClaude(job), `${name}/${jobName}`);
     }
   });
@@ -257,10 +257,9 @@ describe('workflowy fabryki', () => {
     assert.match(text, /actions\/workflows\/release\.yml" >\/dev\/null/, 'bez workflowu wydania odpowiedź zamiast błędu');
   });
 
-  it('runda bez zmian cytuje wyjaśnienie implementera, a dziennik zbiera /change właściciela', () => {
+  it('runda bez zmian cytuje wyjaśnienie implementera', () => {
     assert.match(workflows.implement!.text, /cli\.ts" no-change-comment --implementation "\$RUNNER_TEMP\/implementation\.json" --round "\$NEXT"/);
     assert.doesNotMatch(workflows.implement!.text, /porannym/);
-    assert.match(workflows.journal!.text, /> "\$RAW\/changes\/\$PR\.json"/);
   });
 
   it('rundy po /change właściciela nie liczą się do limitu: etykieta factory:change-N, a pętla i ryzyko liczą rundy automatyczne', () => {
@@ -433,12 +432,12 @@ describe('workflowy fabryki', () => {
     assert.match(implement, /if \[ -n "\$\{QUESTION\/\/\[\[:space:\]\]\/\}" \]; then gh label create question --force/);
   });
 
-  it('dwa poziomy ryzyka: etykiety risk:low i risk:high, a /veto odpowiada, że okna weta nie ma', () => {
+  it('trzy poziomy ryzyka: zostaje etykieta bieżącej oceny, a /veto odpowiada, że okna weta nie ma', () => {
     const risk = workflows.risk!.text;
     assert.match(risk, /gh label create "risk:\$LOWER" --force/);
-    assert.match(risk, /for label in risk:low risk:medium risk:high; do\n\s*if \[ "\$label" != "risk:\$LOWER" \]; then gh pr edit "\$PR" --remove-label/, 'dawna risk:medium znika z PR');
+    assert.match(risk, /for label in risk:low risk:medium risk:high; do\n\s*if \[ "\$label" != "risk:\$LOWER" \]; then gh pr edit "\$PR" --remove-label/, 'poprzednia etykieta znika z PR');
     const commands = workflows.commands!.text;
-    assert.match(commands, /veto\)\n\s*gh issue comment "\$NUMBER" --body "Okna weta już nie ma/);
+    assert.match(commands, /veto\)\n\s*gh issue comment "\$NUMBER" --body "Okna weta nie ma: fabryka niczego nie scala/);
     assert.doesNotMatch(commands, /label veto/);
     assert.doesNotMatch(commands, /Komendy taśmy: [^\n]*\/veto/);
   });
@@ -493,7 +492,7 @@ describe('workflowy fabryki', () => {
     assert.ok(loop.needs!.includes('limit') && /needs\.limit\.outputs\.limited != 'true'/.test(String(loop.if)), 'pętla czeka, gdy recenzent trafił na limit');
     assert.match(workflows.review!.text, /jobs\.limit\.outputs\.limited != 'true'\) && 'true' \|\| 'false'/, 'bez oceny ryzyka');
     assert.match(String((workflows.risk!.data.jobs.rules as { if?: string }).if), /needs\.assess\.outputs\.limited != 'true'/);
-    assert.match(String((workflows.pipeline!.data.jobs.merge as { if?: string }).if), /needs\.risk\.outputs\.limited != 'true'/);
+    assert.match(String((workflows.pipeline!.data.jobs.journal as { if?: string }).if), /needs\.risk\.outputs\.limited != 'true'/);
   });
 
   it('po resecie limitu pierwsze zdarzenie taśmy samo zamyka issue limitu i wznawia etapy', () => {

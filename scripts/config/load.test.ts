@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { loadConfig, presetDir } from './load.ts';
 import type { PresetSource } from './load.ts';
@@ -43,7 +43,7 @@ describe('poprawny kontrakt', () => {
     const result = loadConfig(MINIMAL, 'factory.yml');
     assert.ok(result.ok, result.ok ? '' : result.errors.join('\n'));
     const { config } = result;
-    assert.equal(config.risk.unassigned, 'High');
+    assert.equal(config.risk.unassigned, 'Medium');
     assert.deepEqual(config.files.tests, []);
     assert.deepEqual(config.exceptions, []);
     assert.deepEqual(config.reviewers.extra, []);
@@ -190,7 +190,7 @@ describe('modele na etapach', () => {
     assertError(`${MINIMAL}models:\n  reviewers:\n    securty: opus\n`, 'factory.yml: models.reviewers.securty: perspektywa „securty” nie jest włączona');
   });
 
-  it('wytyczne projektu: plik w repo, ścieżki i opis; tylko w factory.yml', () => {
+  it('wytyczne projektu: plik w repo, ścieżki i opis', () => {
     const minimal = loadConfig(MINIMAL, 'factory.yml');
     assert.ok(minimal.ok);
     assert.deepEqual(minimal.config.guidelines, []);
@@ -202,6 +202,21 @@ describe('modele na etapach', () => {
       assert.equal(errorsOf(`${MINIMAL}guidelines:\n  - path: ${JSON.stringify(bad)}\n    paths: ["src/**"]\n    about: x\n`).length, 1, bad);
     }
     assert.ok(errorsOf(`${MINIMAL}guidelines:\n  - path: x.md\n    paths: ["src/**"]\n`).length >= 1, 'about jest wymagane');
+  });
+
+  it('wytyczne typu projektu: preset podaje plik z repo fabryki, oznaczony factory; projekt dopisuje swoje', () => {
+    const yml = MINIMAL.replace('extends: [base]', 'extends: [base, web]') + 'guidelines:\n  - path: design/guidelines.md\n    paths: ["design/**"]\n    about: cele dotyku\n';
+    const result = loadConfig(yml, 'factory.yml');
+    assert.ok(result.ok, result.ok ? '' : result.errors.join('\n'));
+    assert.deepEqual(result.config.guidelines.map((g) => [g.path, g.factory]), [
+      ['presets/guidelines/web-mockups.md', true],
+      ['design/guidelines.md', undefined],
+    ]);
+    for (const name of presetDir().list()) {
+      const loaded = loadConfig(MINIMAL.replace('extends: [base]', name === 'base' ? 'extends: [base]' : `extends: [base, ${name}]`), 'factory.yml');
+      assert.ok(loaded.ok, name);
+      for (const g of loaded.config.guidelines) assert.ok(existsSync(new URL(`../../${g.path}`, import.meta.url)), `${name}: ${g.path}`);
+    }
   });
 
   it('katalogi spoza repo do odczytu: tylko w katalogu domowym, bez . i ..; preset rust podaje źródła skrzyń', () => {
@@ -296,7 +311,8 @@ describe('presets/base.yml', () => {
     assert.ok(result.ok);
     const { risk, gates, reviewers } = result.config;
     assert.deepEqual(risk.size, { low: { lines: 100, files: 5 }, split: { lines: 400, files: 15 } });
-    assert.deepEqual([risk.unassigned, risk.zone_levels.shared, risk.zone_levels.code], ['High', 'High', 'Low'], 'dwa poziomy: Low i High');
+    assert.deepEqual([risk.unassigned, risk.zone_levels.shared, risk.zone_levels.code], ['Medium', 'Medium', 'Low'], 'trzy poziomy: Low, Medium i High');
+    assert.deepEqual([risk.zone_levels.security, risk.zone_levels.data, risk.zone_levels.factory], ['High', 'High', 'High']);
     assert.equal(risk.min_confidence, 0.8);
     assert.deepEqual(gates, { file_lines: { warn: 300, block: 500 }, function_lines: 50, complexity: 15, nesting: 4 });
     assert.equal(reviewers.perspectives.length, 5);

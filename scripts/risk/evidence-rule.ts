@@ -1,5 +1,6 @@
-// Reguła 5: dowody. Low wymaga kompletu dowodów; każdy brak daje High. Powody osłabienia testów i uwag
-// nierozstrzygniętych (medium i poważniejszych) są na początku listy, bo są najpoważniejsze.
+// Reguła 5: dowody. Low wymaga kompletu dowodów. Poważne braki dają High: nierozstrzygnięta uwaga high lub critical,
+// osłabienie testów, niskie pokrycie zmienionych linii, uwagi nierozstrzygnięte po limicie rund i czerwone CI.
+// Pozostałe braki dają Medium. Powody High są na początku listy.
 
 import type { FactoryConfig, Level } from '../config/spec.ts';
 import { matchesAny } from './glob.ts';
@@ -13,12 +14,15 @@ export function evidenceRule(
 ): RuleResult {
   const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
   const tests = testProblems(sorted, config);
-  const reasons = [
-    ...seriousFindings(evidence),
+  const high = [
+    ...seriousFindings(evidence, SERIOUS),
     ...tests.weakened,
     ...coverageProblems(evidence, config),
     ...unresolved(evidence, config),
     ...ciProblems(evidence),
+  ];
+  const medium = [
+    ...seriousFindings(evidence, ['medium']),
     ...acceptanceProblems(evidence),
     ...regressionProblems(evidence),
     ...reviewProblems(evidence, config, required),
@@ -26,7 +30,8 @@ export function evidenceRule(
     ...tests.moved,
     ...newMarkers(sorted, config),
   ];
-  const level: Level = reasons.length > 0 ? 'High' : 'Low';
+  const reasons = [...high, ...medium];
+  const level: Level = high.length > 0 ? 'High' : medium.length > 0 ? 'Medium' : 'Low';
   return { rule: 'evidence', name: 'Dowody', level, reasons: reasons.length > 0 ? reasons : ['komplet dowodów dla Low'] };
 }
 
@@ -61,7 +66,7 @@ export function wantsChanges(review: Review): boolean {
   return review.verdict === 'request_changes' || review.findings.some((f) => TO_FIX.includes(f.severity));
 }
 
-/** Recenzenci, którzy się różnią, albo pewność poniżej progu nie pozwalają na Low. */
+/** Recenzenci, którzy się różnią, albo pewność poniżej progu dają Medium. */
 function reviewProblems(evidence: Evidence, config: FactoryConfig, required?: readonly string[]): string[] {
   const perspectives = [...new Set(required ?? [...config.reviewers.perspectives, ...config.reviewers.extra])];
   const minimum = config.risk.min_confidence;
@@ -104,11 +109,11 @@ function where(finding: Finding): string {
   return finding.line ? `${finding.file}:${finding.line}` : finding.file;
 }
 
-/** Nierozstrzygnięta uwaga o wadze medium, high lub critical daje High. */
-function seriousFindings(evidence: Evidence): string[] {
+/** Nierozstrzygnięte uwagi o podanych wagach: high i critical dają High, medium daje Medium. */
+function seriousFindings(evidence: Evidence, severities: readonly Finding['severity'][]): string[] {
   return (evidence.reviews ?? []).flatMap((review) =>
     review.findings
-      .filter((finding) => TO_FIX.includes(finding.severity))
+      .filter((finding) => severities.includes(finding.severity))
       .map((finding) => `nierozstrzygnięta uwaga ${finding.severity} recenzenta ${review.perspective}: ${finding.issue} (${where(finding)})`),
   );
 }
@@ -146,7 +151,7 @@ export function stem(path: string): string {
 /**
  * Usunięty plik testów albo ubytek asercji to osłabienie testów. Usunięcie testów razem z testowanym kodem albo
  * przy nowych testach z co najmniej taką liczbą asercji (zwykle przeniesienie z przepisaniem, którego git nie
- * rozpozna jako zmiany nazwy) opisujemy łagodniej. Każdy z tych przypadków odbiera zmianie Low.
+ * rozpozna jako zmiany nazwy) daje Medium, a osłabienie testów High.
  */
 function testProblems(files: readonly ChangedFile[], config: FactoryConfig): { weakened: string[]; moved: string[] } {
   const isTest = (path: string) => matchesAny(path, config.files.tests);
@@ -173,7 +178,7 @@ function testProblems(files: readonly ChangedFile[], config: FactoryConfig): { w
   return { weakened, moved };
 }
 
-/** Nowe wyłączenie reguły lub testu w kodzie odbiera zmianie Low; decyduje właściciel. */
+/** Nowe wyłączenie reguły lub testu w kodzie daje Medium: właściciel sprawdza, czy było konieczne. */
 function newMarkers(files: readonly ChangedFile[], config: FactoryConfig): string[] {
   return files
     .filter((file) => matchesAny(file.path, config.files.source))

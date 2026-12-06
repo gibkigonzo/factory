@@ -4,6 +4,14 @@
 import type { Assessment, Review } from '../risk/types.ts';
 import { followUpSection, remainingFindings } from './followup.ts';
 import { conventionGapBlock } from './render.ts';
+import type { Level } from '../config/spec.ts';
+
+/** Ile uwagi wymaga PR na danym poziomie. */
+export const ATTENTION: Record<Level, string> = {
+  Low: 'wystarczy szybki przegląd',
+  Medium: 'warto przejrzeć uważnie',
+  High: 'wymaga dokładnego sprawdzenia',
+};
 
 export const REPORT_MARKER = '<!-- factory:report -->';
 
@@ -66,9 +74,9 @@ export function parseRiskData(text: string): RiskData | undefined {
 export function renderReport(assessment: Assessment, panel?: PanelSummary, reviews: readonly Review[] = []): string {
   const lines = [
     REPORT_MARKER,
-    '## Ocena fabryki (tryb cienia)',
+    '## Ocena fabryki',
     '',
-    `**Poziom ryzyka: ${assessment.level}**${assessment.split ? ' · za duża zmiana: wraca do planera do podziału' : ''}`,
+    `**Poziom ryzyka: ${assessment.level}** (${ATTENTION[assessment.level]})${assessment.split ? ' · za duża zmiana: wraca do planera do podziału' : ''}`,
     `**Bramki jakości:** ${GATES[assessment.gates.status]}`,
     '',
   ];
@@ -92,6 +100,6 @@ export function renderReport(assessment: Assessment, panel?: PanelSummary, revie
   for (const r of reviews) {
     if (r.convention_gap?.trim()) lines.push('', conventionGapBlock({ stage: `review:${r.perspective}`, gap: r.convention_gap, at }));
   }
-  lines.push('', 'Etap 0: fabryka niczego nie scala. Decyzja należy do właściciela.');
+  lines.push('', "Fabryka niczego nie scala: o merge'u decydujesz Ty. Poziom mówi, ile uwagi wymaga zmiana.");
   return lines.join('\n');
 }

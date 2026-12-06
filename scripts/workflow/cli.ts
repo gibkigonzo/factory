@@ -10,10 +10,10 @@ import type { Question } from '../agents/output.ts';
 import { READ_DIR } from '../config/spec.ts';
 import type { FactoryConfig } from '../config/spec.ts';
 import type { Assessment, Evidence, Review } from '../risk/types.ts';
-import { collectIssueTasks, collectLineProblems, collectRecords, factoryIssues, stopState } from '../shadow/collect.ts';
-import { journalCsv, journalJson, problemsCsv, taskRows } from '../shadow/export.ts';
-import { shadowComment, shadowRecord } from '../shadow/comment.ts';
-import { renderJournal } from '../shadow/journal.ts';
+import { collectIssueTasks, collectLineProblems, collectRecords, factoryIssues, stopState } from '../journal/collect.ts';
+import { journalCsv, journalJson, problemsCsv, taskRows } from '../journal/export.ts';
+import { renderJournal } from '../journal/journal.ts';
+import { readyComment, readyRecord } from '../journal/ready.ts';
 import { runCommands } from './ci.ts';
 import { buildEvidence } from './evidence.ts';
 import type { CiResult, Implementation } from './evidence.ts';
@@ -283,9 +283,9 @@ function run(command: string | undefined, rest: string[]): string {
       const problem = output.line_problem?.trim();
       return problem ? lineProblemBlock({ stage: required(v.stage, '--stage'), problem, at: new Date().toISOString() }) : '';
     }
-    case 'shadow-comment':
-      return shadowComment(
-        shadowRecord(
+    case 'ready-comment':
+      return readyComment(
+        readyRecord(
           Number(required(v.pr, '--pr')),
           json(required(v.assessment, '--assessment')) as Assessment,
           json(required(v.evidence, '--evidence')) as Evidence,
@@ -293,11 +293,9 @@ function run(command: string | undefined, rest: string[]): string {
         ),
       );
     case 'journal': {
-      const cfg = config(v.config);
-      const owners = required(v.owners, '--owners').split(',').map((o) => o.trim()).filter(Boolean);
       const updated = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
       const raw = required(v.raw, '--raw');
-      return renderJournal(collectRecords(raw, owners, cfg.shadow.revert_days), cfg, updated, {
+      return renderJournal(collectRecords(raw), updated, {
         tasks: collectIssueTasks(raw),
         filesUrl: v['files-url'],
         problems: collectLineProblems(raw),
@@ -306,11 +304,9 @@ function run(command: string | undefined, rest: string[]): string {
     }
     case 'journal-export': {
       // Jeden wiersz na zadanie, także bez PR: journal.csv (tabela) i journal.json obok dziennika.
-      const cfg = config(v.config);
-      const owners = required(v.owners, '--owners').split(',').map((o) => o.trim()).filter(Boolean);
       const raw = required(v.raw, '--raw');
       const out = required(v.out, '--out');
-      const rows = taskRows(collectRecords(raw, owners, cfg.shadow.revert_days), collectIssueTasks(raw));
+      const rows = taskRows(collectRecords(raw), collectIssueTasks(raw));
       const problems = collectLineProblems(raw);
       writeFileSync(join(out, 'journal.csv'), journalCsv(rows));
       writeFileSync(join(out, 'problemy.csv'), problemsCsv(problems));
@@ -417,7 +413,7 @@ function run(command: string | undefined, rest: string[]): string {
         output,
         open.map((i) => i.title),
         { refactors: q.architecture_max_issues, conventions: q.conventions_max_issues },
-        cfg.guidelines.map((g) => g.path),
+        cfg.guidelines.filter((g) => !g.factory).map((g) => g.path),
       );
       return notes.map((n) => JSON.stringify(n)).join('\n');
     }
@@ -426,7 +422,8 @@ function run(command: string | undefined, rest: string[]): string {
       const cfg = config(v.config);
       const pulls = (optionalJson(required(v.raw, '--raw')) as RawPull[] | undefined) ?? [];
       const claudeLines = existsSync('CLAUDE.md') ? readFileSync('CLAUDE.md', 'utf8').split('\n').length : 0;
-      const guidelines = cfg.guidelines.map((g) => ({ path: g.path, exists: existsSync(g.path), about: g.about, paths: g.paths }));
+      // Wytyczne z presetów zmienia fabryka, nie projekt, więc przegląd instrukcji ich nie proponuje.
+      const guidelines = cfg.guidelines.filter((g) => !g.factory).map((g) => ({ path: g.path, exists: existsSync(g.path), about: g.about, paths: g.paths }));
       writeFileSync(required(v.out, '--out'), conventionSignals(pulls, { claudeLines, guidelines }));
       return '';
     }

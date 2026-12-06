@@ -212,20 +212,11 @@ jobs:
       pull-requests: write
       actions: write   # etap wake po limicie subskrypcji oceniacza
 
-  merge:
-    needs: risk
-    if: needs.risk.outputs.limited != 'true'   # oceniacz trafił na limit: werdykt powstanie po wznowieniu recenzji
-    uses: $/.github/workflows/merge.yml
-    with:
-      pr: ${{ inputs.pr }}
-    permissions:
-      pull-requests: write
-
   journal:
-    needs: merge
+    needs: risk
     if: >-
       !cancelled() && (
-        needs.merge.result == 'success' ||
+        (needs.risk.result == 'success' && needs.risk.outputs.limited != 'true') ||
         (github.event_name == 'schedule' && !endsWith(github.event.schedule, ' * * * *')) ||
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'journal') ||
         (github.event_name == 'pull_request_target' &&
@@ -234,7 +225,6 @@ jobs:
     uses: $/.github/workflows/journal.yml
     with:
       factory_ref: ${{ inputs.factory_ref }}
-      trusted: ${{ inputs.trusted }}
     permissions:     # zapis treści tylko dla statystyk na gałęzi factory-journal
       contents: write
       issues: write

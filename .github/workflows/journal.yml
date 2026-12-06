@@ -1,7 +1,7 @@
-# Dziennik trybu cienia: przypięte issue „Tryb cienia” z metrykami i stanem Bramki 1.
-# Liczy go skrypt z danych o PR-ach fabryki (gałęzie factory/*): werdykty, reakcje 👍/👎, merge, revert.
-# Reakcje nie uruchamiają workflowów, więc projekt odświeża dziennik po każdym werdykcie,
-# po zamknięciu PR fabryki i raz dziennie. Kodu z PR nie pobiera: czyta tylko gałąź główną i API.
+# Dziennik taśmy: przypięte issue z etykietą factory:journal z metrykami, kosztem i problemami taśmy.
+# Liczy go skrypt z danych o PR-ach fabryki (gałęzie factory/*): poziomy z ocen, rundy, merge i zużycie.
+# Projekt odświeża dziennik po każdej ocenie, po zamknięciu PR fabryki i raz dziennie.
+# Kodu z PR nie pobiera: czyta tylko gałąź główną i API.
 # Po scaleniu PR fabryki zamyka jego issue: GitHub nie zawsze łączy PR z issue przez „Closes #N”.
 # Statystyki wszystkich zadań (także bez PR) trafiają do journal.csv i journal.json na gałęzi factory-journal.
 name: factory-journal
@@ -11,7 +11,6 @@ on:
     inputs:
       factory_ref: { type: string, default: main }
       node_version: { type: string, default: '22' }
-      trusted: { type: string, default: '', description: 'Konta, których 👍/👎 liczą się obok właściciela' }
 
 permissions: {}
 
@@ -102,7 +101,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,30 +123,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          mkdir -p "$RAW/comments" "$RAW/reactions" "$RAW/events" "$RAW/issues" "$RAW/plans" "$RAW/rounds" "$RAW/changes"
+          mkdir -p "$RAW/comments" "$RAW/events" "$RAW/issues" "$RAW/plans" "$RAW/rounds"
           # Zadania bez PR (blokada, podział, odrzucenie) rozpoznaje skrypt po etykietach taśmy.
           gh issue list --state all --limit 1000 --json number,title,state,labels,createdAt,closedAt > "$RAW/issue-list.json"
           # Zatrzymana taśma (/stop): dziennik pokazuje to na samej górze.
           gh issue list --label factory:stopped --state open --limit 1 --json number,body,createdAt > "$RAW/stopped.json"
           gh pr list --state all --limit 1000 \
-            --json number,title,body,state,createdAt,mergedAt,closedAt,headRefName,isCrossRepository,labels,mergeCommit,closingIssuesReferences \
+            --json number,title,body,state,createdAt,mergedAt,closedAt,headRefName,isCrossRepository,labels,closingIssuesReferences \
             > "$RAW/prs.json"
           FACTORY='.[] | select((.headRefName | startswith("factory/")) and (.isCrossRepository | not))'
           for PR in $(jq -r "$FACTORY | .number" "$RAW/prs.json"); do
             gh api --paginate "repos/$GH_REPO/issues/$PR/comments" \
-              --jq '.[] | {id, body: (.body // ""), user: {login: .user.login}, created_at}' \
+              --jq '.[] | {body: (.body // ""), user: {login: .user.login}, created_at}' \
               | jq -s . > "$RUNNER_TEMP/comments-$PR.json"
             BOT='select(.user.login == "github-actions[bot]")'
-            jq "[.[] | $BOT | select(.body | contains(\"<!-- factory:shadow -->\"))]" "$RUNNER_TEMP/comments-$PR.json" > "$RAW/comments/$PR.json"
+            # Komentarze „Gotowe do Twojej decyzji” (i dawne werdykty trybu cienia) niosą poziom i koszt recenzji.
+            jq "[.[] | $BOT | select(.body | contains(\"<!-- factory:ready -->\") or contains(\"<!-- factory:shadow -->\"))]" "$RUNNER_TEMP/comments-$PR.json" > "$RAW/comments/$PR.json"
             # Komentarze rund poprawek niosą koszt recenzji rund bez werdyktu.
             jq "[.[] | $BOT | select(.body | contains(\"<!-- factory:round -->\")) | {body}]" "$RUNNER_TEMP/comments-$PR.json" > "$RAW/rounds/$PR.json"
-            # /change po werdykcie „scal” liczy się jako niezgoda, a po eskalacji jako zgoda (skrypt sprawdza autora).
-            jq '[.[] | select(.user.login != "github-actions[bot]") | select(.body | split("\n")[0] | test("^\\s*/change([\\s:,.!]|$)"; "i")) | {user, created_at}]' \
-              "$RUNNER_TEMP/comments-$PR.json" > "$RAW/changes/$PR.json"
-            for ID in $(jq -r '.[].id' "$RAW/comments/$PR.json"); do
-              gh api --paginate "repos/$GH_REPO/issues/comments/$ID/reactions" \
-                --jq '.[] | {content, user: {login: .user.login}, created_at}' | jq -s . > "$RAW/reactions/$ID.json"
-            done
           done
           # Numery issue liczy skrypt: z nazwy gałęzi factory/<numer>-…, a w zapasie z powiązań PR.
           for ISSUE in $(node "$F/scripts/workflow/cli.ts" journal-issues --raw "$RAW"); do
@@ -165,19 +157,13 @@ jobs:
             echo "zdarzenia ready $(cat "$RAW"/events/*.json 2>/dev/null | jq -s '[.[][] | select(.label.name == "ready")] | length')."
             echo
           } >> "$GITHUB_STEP_SUMMARY"
-          git log --grep='This reverts commit' --format='%x1e%cI%x09%B' HEAD > "$RAW/reverts.txt"
 
       - name: Dziennik
-        env:
-          OWNER: ${{ github.repository_owner }}
-          EXTRA: ${{ inputs.trusted }}
         run: |
-          node "$F/scripts/config/cli.ts" factory.yml --json > "$RAW/config.json"
           mkdir -p journal
-          node "$F/scripts/workflow/cli.ts" journal --raw "$RAW" --config "$RAW/config.json" --owners "$OWNER,$EXTRA" \
+          node "$F/scripts/workflow/cli.ts" journal --raw "$RAW" \
             --files-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/factory-journal" > journal/journal.md
-          node "$F/scripts/workflow/cli.ts" journal-export --raw "$RAW" --config "$RAW/config.json" --owners "$OWNER,$EXTRA" \
-            --out journal
+          node "$F/scripts/workflow/cli.ts" journal-export --raw "$RAW" --out journal
           cat journal/journal.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -209,23 +195,24 @@ jobs:
           name: factory-journal
           path: journal
 
-      - name: Issue „Tryb cienia”
+      - name: Issue „Dziennik taśmy”
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           NUMBER=$(gh issue list --label factory:journal --state all --limit 1 --json number --jq '.[0].number // empty')
           if [ -n "$NUMBER" ]; then
-            gh issue edit "$NUMBER" --body-file journal/journal.md >/dev/null
+            # Dawny tytuł z trybu cienia zmienia się przy pierwszym odświeżeniu.
+            gh issue edit "$NUMBER" --title 'Dziennik taśmy' --body-file journal/journal.md >/dev/null
           else
-            gh label create factory:journal --force --description 'Dziennik trybu cienia' >/dev/null
-            URL=$(gh issue create --title 'Tryb cienia' --label factory:journal --body-file journal/journal.md)
+            gh label create factory:journal --force --description 'Dziennik taśmy' >/dev/null
+            URL=$(gh issue create --title 'Dziennik taśmy' --label factory:journal --body-file journal/journal.md)
             NUMBER=${URL##*/}
             ID=$(gh issue view "$NUMBER" --json id --jq .id)
             gh api graphql -f query='mutation($id: ID!) { pinIssue(input: {issueId: $id}) { issue { number } } }' \
               -f id="$ID" >/dev/null || echo "::notice::Nie udało się przypiąć #$NUMBER. Przypnij je ręcznie."
           fi
-          echo "Dziennik trybu cienia: #$NUMBER"
+          echo "Dziennik taśmy: #$NUMBER"
 
       - name: Statystyki na gałęzi factory-journal
         continue-on-error: true   # dziennik w issue jest już zapisany; błąd plików nie czerwieni całego przebiegu

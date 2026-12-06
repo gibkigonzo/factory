@@ -34,8 +34,11 @@ describe('reguła 5: komplet dowodów daje Low', () => {
 });
 
 describe('reguła 5: każdy brak odbiera zmianie Low', () => {
+  it('czerwone CI daje High', () => {
+    assert.deepEqual([result({ ci: 'failure' }).level, result({ ci: 'failure' }).reasons], ['High', ['CI: failure']]);
+  });
+
   const cases: [string, Evidence, string][] = [
-    ['czerwone CI', { ci: 'failure' }, 'CI: failure'],
     ['brak kryteriów', { acceptance: [] }, 'brak kryteriów akceptacji'],
     ['kryterium bez dowodu', { acceptance: [{ criterion: 'menu działa' }] }, 'kryterium bez dowodu: „menu działa”'],
     ['poprawka bez testu regresji', { bugfix: true }, 'poprawka błędu bez testu, który nie przechodzi przed zmianą, a przechodzi po niej'],
@@ -45,7 +48,7 @@ describe('reguła 5: każdy brak odbiera zmianie Low', () => {
   ];
   for (const [title, override, reason] of cases) {
     it(title, () => {
-      assert.deepEqual([result(override).level, result(override).reasons], ['High', [reason]]);
+      assert.deepEqual([result(override).level, result(override).reasons], ['Medium', [reason]]);
     });
   }
 
@@ -54,11 +57,11 @@ describe('reguła 5: każdy brak odbiera zmianie Low', () => {
     assert.deepEqual(evidenceRule(files, evidence, extra).reasons, ['brak werdyktu recenzenta: accessibility']);
   });
 
-  it('nowe wyłączenie reguły lub testu', () => {
+  it('nowe wyłączenie reguły lub testu daje Medium', () => {
     const file = changed('src/a.ts', { addedLines: ['// eslint-disable-next-line', 'x()'], additions: 2 });
     assert.deepEqual(result({}, [file]).reasons, ['nowy znacznik wyłączenia „eslint-disable” w src/a.ts']);
     const skipped = changed('src/a.test.ts', { addedLines: ["it.skip('menu', () => {})"] });
-    assert.equal(result({}, [skipped]).level, 'High');
+    assert.equal(result({}, [skipped]).level, 'Medium');
   });
 });
 
@@ -80,10 +83,10 @@ describe('reguła 5: werdykty recenzentów', () => {
     }
   });
 
-  it('uwaga low nie odbiera Low, a nierozstrzygnięta medium tak, także przy approve', () => {
+  it('uwaga low nie odbiera Low, a nierozstrzygnięta medium daje Medium, także przy approve', () => {
     assert.equal(result({ reviews: withFinding(finding) }, [component]).level, 'Low');
     const outcome = result({ reviews: withFinding({ ...finding, severity: 'medium' }) }, [component]);
-    assert.deepEqual([outcome.level, outcome.reasons], ['High', ['nierozstrzygnięta uwaga medium recenzenta correctness: brak alt (src/components/A.vue:1)']]);
+    assert.deepEqual([outcome.level, outcome.reasons], ['Medium', ['nierozstrzygnięta uwaga medium recenzenta correctness: brak alt (src/components/A.vue:1)']]);
   });
 
   it('cytat z uwagi musi występować w diffie', () => {
@@ -92,7 +95,7 @@ describe('reguła 5: werdykty recenzentów', () => {
     const invented = result({ reviews: withFinding({ ...finding, evidence: 'console.log(token)' }) }, [component]);
     assert.deepEqual(invented.reasons, ['recenzent correctness: cytat nie występuje w diffie (src/components/A.vue:1)']);
     const otherFile = result({ reviews: withFinding({ ...finding, file: 'src/other.ts' }) }, [component]);
-    assert.equal(otherFile.level, 'High');
+    assert.equal(otherFile.level, 'Medium');
   });
 
   it('cytat skopiowany ze znakiem diffu (+ albo -) też się liczy, ale sam znak nie jest cytatem', () => {
@@ -100,8 +103,8 @@ describe('reguła 5: werdykty recenzentów', () => {
     assert.equal(result({ reviews: withFinding({ ...finding, evidence: `+${line}` }) }, [component]).level, 'Low');
     assert.equal(result({ reviews: withFinding({ ...finding, evidence: `+  ${line}\n+${line}` }) }, [component]).level, 'Low');
     assert.equal(result({ reviews: withFinding({ ...finding, evidence: `-${line}` }) }, [component]).level, 'Low');
-    assert.equal(result({ reviews: withFinding({ ...finding, evidence: '+console.log(token)' }) }, [component]).level, 'High');
-    assert.equal(result({ reviews: withFinding({ ...finding, evidence: '+' }) }, [component]).level, 'High');
+    assert.equal(result({ reviews: withFinding({ ...finding, evidence: '+console.log(token)' }) }, [component]).level, 'Medium');
+    assert.equal(result({ reviews: withFinding({ ...finding, evidence: '+' }) }, [component]).level, 'Medium');
   });
 });
 
@@ -111,11 +114,11 @@ describe('reguła 5: usunięte testy, spadek pokrycia i nierozstrzygnięte uwagi
     assert.deepEqual(result({}, [deleted]).reasons, ['usunięty plik testów, a testowany kod został: src/components/A.test.ts']);
   });
 
-  it('usunięcie testów razem z testowanym kodem też odbiera Low, z łagodniejszym opisem', () => {
+  it('usunięcie testów razem z testowanym kodem daje Medium', () => {
     const test = changed('src/components/A.test.ts', { status: 'deleted', additions: 0, deletions: 20 });
     const code = changed('src/components/A.vue', { status: 'deleted', additions: 0, deletions: 40 });
     assert.deepEqual([result({}, [test, code]).level, result({}, [test, code]).reasons], [
-      'High',
+      'Medium',
       ['usunięty plik testów razem z testowanym kodem: src/components/A.test.ts'],
     ]);
   });
@@ -124,7 +127,7 @@ describe('reguła 5: usunięte testy, spadek pokrycia i nierozstrzygnięte uwagi
     const old = changed('e2e/naglowek.spec.ts', { status: 'deleted', additions: 0, deletions: 3, removedLines: ['expect(a).toBe(1);', 'expect(b).toBe(2);', 'x'] });
     const moved = changed('e2e/header.spec.ts', { status: 'added', addedLines: ['expect(a).toBe(1);', 'expect(b).toBe(2);', 'expect(c).toBe(3);'] });
     assert.deepEqual([result({}, [old, moved]).level, result({}, [old, moved]).reasons], [
-      'High',
+      'Medium',
       ['usunięty plik testów, ale zmiana dodaje testy z co najmniej tyloma asercjami (3 ≥ 2): e2e/naglowek.spec.ts'],
     ]);
     const fewer = changed('e2e/header.spec.ts', { status: 'added', addedLines: ['expect(a).toBe(1);'] });
@@ -149,7 +152,8 @@ describe('reguła 5: usunięte testy, spadek pokrycia i nierozstrzygnięte uwagi
 
   it('uwagi nierozstrzygnięte po 3 rundach poprawek', () => {
     const open = [{ ...reviews[0]!, verdict: 'request_changes' as const }, ...reviews.slice(1)];
-    assert.equal(result({ reviews: open, review_rounds: 2 }).level, 'High');
+    assert.equal(result({ reviews: open, review_rounds: 2 }).level, 'Medium', 'przed limitem rund to Medium');
+    assert.equal(result({ reviews: open, review_rounds: 3 }).level, 'High');
     assert.deepEqual(result({ reviews: open, review_rounds: 3 }).reasons, [
       'uwagi nierozstrzygnięte po 3 rundach poprawek (correctness)',
       'recenzent correctness: request_changes',
@@ -157,8 +161,8 @@ describe('reguła 5: usunięte testy, spadek pokrycia i nierozstrzygnięte uwagi
     assert.equal(result({ review_rounds: 5 }).level, 'Low');
     const medium = [{ ...reviews[0]!, findings: [{ severity: 'medium' as const, file: 'src/a.ts', issue: 'brak testu' }] }, ...reviews.slice(1)];
     assert.deepEqual(result({ reviews: medium, review_rounds: 3 }).reasons, [
-      'nierozstrzygnięta uwaga medium recenzenta correctness: brak testu (src/a.ts)',
       'uwagi nierozstrzygnięte po 3 rundach poprawek (correctness)',
+      'nierozstrzygnięta uwaga medium recenzenta correctness: brak testu (src/a.ts)',
     ]);
   });
 });
