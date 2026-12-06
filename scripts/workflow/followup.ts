@@ -21,12 +21,26 @@ export interface FollowUp extends Finding {
 /** Notatka po PR ma jeden znacznik z numerem PR, żeby ponowne uruchomienie nie zakładało jej drugi raz. */
 export const noteMarker = (pr: number) => `<!-- factory:follow-up-note ${pr} -->`;
 
-/** Wszystkie uwagi z werdyktów, od najpoważniejszej. */
+/**
+ * Wszystkie uwagi z werdyktów, od najpoważniejszej, i luki zakresu: elementy wzorca albo specu, których PR nie robi,
+ * a które nie mają zadania. Luka ma wagę `medium`, żeby po merge'u trafiła do osobnej notatki, a nie do zbiorczej,
+ * którą sesja backlogu pomija; nie jest uwagą do poprawy, więc nie odsyła PR do implementera ani nie zmienia poziomu.
+ * Lekcja z aplikacji: implementer uznał wiersze karty z makiety za poza zakresem, a żadne zadanie ich nie obejmowało.
+ */
 export function remainingFindings(reviews: readonly Review[]): FollowUp[] {
-  return reviews
-    .flatMap((review) => review.findings.map((finding) => ({ perspective: review.perspective, ...finding })))
+  const seen = new Set<string>();
+  const gaps = reviews.flatMap((review) =>
+    (review.scope_gaps ?? [])
+      .map((gap) => oneLine(gap))
+      .filter((gap) => gap && !seen.has(gap.toLowerCase()) && seen.add(gap.toLowerCase()))
+      .map((gap): FollowUp => ({ perspective: review.perspective, severity: 'medium', issue: `${SCOPE_GAP_PREFIX}${gap}` })),
+  );
+  return [...reviews.flatMap((review) => review.findings.map((finding) => ({ perspective: review.perspective, ...finding }))), ...gaps]
     .sort((a, b) => SEVERITY.indexOf(a.severity) - SEVERITY.indexOf(b.severity));
 }
+
+/** Początek treści luki zakresu w notatce: odróżnia ją od uwagi do poprawy. */
+export const SCOPE_GAP_PREFIX = 'Bez zadania (poza zakresem tego PR): ';
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 

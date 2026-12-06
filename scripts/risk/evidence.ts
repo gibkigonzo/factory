@@ -32,6 +32,7 @@ export const REVIEW_SPEC: Spec = {
     findings: { kind: 'list', item: FINDING_SPEC },
     risk_signals: { kind: 'list', item: text },
     convention_gap: text,
+    scope_gaps: { kind: 'list', item: text },
   },
   required: ['perspective', 'verdict', 'confidence', 'summary', 'findings'],
 };

@@ -19,6 +19,7 @@ Sprawdzasz, czy to, co widzi użytkownik, zgadza się ze wzorcem i ze specem.
 - **Szerokości:** telefon, tablet i desktop. Nic nie wychodzi poza ekran, tekst się nie nakłada, nie ma poziomego przewijania.
 - **Stany:** najechanie, fokus, puste dane, długi tekst, błąd i ładowanie, jeśli zmiana ich dotyczy i są na zrzutach.
 - **Zmiany, których nie zapowiada spec:** sekcja zmieniona albo usunięta, choć spec jej nie dotyczy, to uwaga `high`, bo zmiana rusza wygląd poza zakresem.
+- **Makieta w granicach Design Systemu:** gdy PR zmienia makietę albo motyw, każdy nowy element wyglądu (kolor, wariant komponentu, obrys, cień, rozmiar spoza skali) musi być wymieniony w opisie PR z miejscem w Design Systemie. Nowy element bez takiej informacji to uwaga `medium`: makieta nie dodaje niczego, czego system nie ma. Gdy PR z kodem wprowadza wariant wspólnego komponentu, którego nie ma w makietach ani w motywie, to też `medium`.
 - **Bez zrzutów nie ma pewności:** gdy brakuje zrzutów zmienionych sekcji, daj pewność poniżej 0,8 i napisz w `summary`, czego zabrakło. Bez wzorca porównujesz wykonanie ze specem.
 
 Czego nie oceniasz: kodu, testów i wydajności. Oceniasz efekt widoczny na ekranie.

@@ -27,6 +27,18 @@ describe('uwagi recenzentów, które zostały w PR', () => {
     assert.deepEqual(followUpSection([]), []);
   });
 
+  it('luki zakresu: osobna notatka po merge’u jako medium, bez powtórzeń między recenzentami', () => {
+    const withGaps = [
+      ...reviews,
+      { ...review('spec', []), scope_gaps: ['wiersze Etap i Koszt w karcie Zadanie z makiety task-blocked.html', ' '] },
+      { ...review('ux-visual', []), scope_gaps: ['Wiersze Etap i Koszt w karcie Zadanie z makiety task-blocked.html'] },
+    ];
+    const items = remainingFindings(withGaps);
+    assert.deepEqual(items.map((f) => `${f.severity}:${f.perspective}`), ['medium:security', 'medium:spec', 'low:tests']);
+    assert.equal(items[1]!.issue, 'Bez zadania (poza zakresem tego PR): wiersze Etap i Koszt w karcie Zadanie z makiety task-blocked.html');
+    assert.match(followUpNote({ pr: 5, items }).body, /### medium · spec\n\nBez zadania \(poza zakresem tego PR\)/);
+  });
+
   it('raport pokazuje uwagi i niesie je w ukrytym bloku; bez uwag raport się nie zmienia', () => {
     const assessment: Assessment = { level: 'Low', split: false, rules: [], gates: { status: 'pass', findings: [] } };
     const report = renderReport(assessment, undefined, reviews);
