@@ -44,6 +44,8 @@ export interface Review {
   risk_signals?: string[];
   /** Konwencja projektu, której recenzent nie znalazł w CLAUDE.md ani w wytycznych, a musiał ją założyć. */
   convention_gap?: string;
+  /** Elementy wzorca albo specu, których ten PR nie robi, a żadne zadanie ich nie obejmuje; po merge'u trafiają do notatki. */
+  scope_gaps?: string[];
 }
 
 /** Dowody spoza diffu: CI, kryteria akceptacji, werdykty recenzentów, ocena zachowania. */

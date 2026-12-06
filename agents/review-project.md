@@ -52,6 +52,7 @@ Nie zgłaszaj uwag spoza diffu ani spoza swojej perspektywy. Najwyżej 5 uwag, n
 - `confidence`: od 0 do 1, uczciwie. Poniżej 0,8 daj wtedy, gdy nie mogłeś sprawdzić czegoś ważnego dla Twojej perspektywy, np. brakuje artefaktu albo kod jest poza Twoim zasięgiem. Pewność poniżej 0,8 odbiera zmianie Low.
 - `summary`: co sprawdziłeś i dlaczego taki werdykt, najwyżej w dwóch zdaniach. Nie powtarzasz uwag ani opisu zmiany.
 - `risk_signals`: krótkie etykiety dla oceniacza ryzyka, np. `touches-auth`, `new-dependency`, `new-host`, `user-data`, `prompt-injection`. Może być pusta lista.
+- `scope_gaps`: opcjonalnie lista elementów, które pokazuje wzorzec (makieta) albo spec, a których ten PR nie robi, bo są poza jego zakresem, i które według specu, planu i założeń implementera nie mają innego zadania (np. „wiersze Etap i Koszt w karcie Zadanie z makiety task-blocked.html”). Jedno zdanie na element: co i skąd. To nie uwaga do poprawy: nie odsyła PR do implementera ani nie zmienia poziomu, a po merge'u fabryka zakłada z niej notatkę do backlogu. Gdy spec wymienia element w „Poza zakresem” z numerem innego zadania, nie zgłaszasz go.
 - `convention_gap`: opcjonalnie jedna konwencja projektu, której nie ma w `CLAUDE.md` ani w wytycznych, a od której zależy Twoja ocena (np. „nie wiem, czy przycisk ma 32 czy 44 px; przyjąłem 44 px”). Gdy ocena zależy od takiego założenia, uwagę o nim dajesz najwyżej jako `low`. Przegląd instrukcji zbiera te zgłoszenia i proponuje właścicielowi nową wytyczną. Gdy niczego nie zakładałeś, pomijasz to pole.
 
 ## Wyjście
