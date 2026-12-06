@@ -61,6 +61,16 @@ export function admit(task: Task, active: readonly Task[], limit: number, ahead:
   return { start: true };
 }
 
+/**
+ * Czy świeżo zaplanowane zadanie może ruszyć do implementacji. Blokują je zadania w toku i czekające z niższym
+ * numerem, tak jak w `release`. Czekające z wyższym numerem nie blokują: inaczej dwa zadania ze wspólnym plikiem
+ * czekały na siebie nawzajem (lekcja z aplikacji: kolejka wpuściła niższe, a jego plan stanął na wyższym, które
+ * czekało na niższe; budzik co godzinę dawał mu nowy plan bez końca).
+ */
+export function admitPlan(task: Task, state: QueueState, limit: number): Admission {
+  return admit(task, state.active, limit, state.waiting.filter((t) => t.issue < task.issue));
+}
+
 export type Gate = { action: 'plan' } | { action: 'wait' | 'blocked'; reason: string };
 
 function issues(numbers: readonly number[]): string {

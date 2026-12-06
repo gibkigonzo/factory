@@ -35,7 +35,7 @@ import type { ArchitectureOutput } from '../quality/architecture.ts';
 import type { SourceFile } from '../quality/duplicates.ts';
 import type { Dependency } from './dependencies.ts';
 import { nextRound, noChangeComment, roundComment } from './loop.ts';
-import { admit, closedDependencies, splitDependencies, gate, queueState, release } from './queue.ts';
+import { admitPlan, closedDependencies, splitDependencies, gate, queueState, release } from './queue.ts';
 import { followUpPlan, parseFollowUps } from './followup.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 import type { PanelSummary } from './report.ts';
@@ -319,7 +319,7 @@ function run(command: string | undefined, rest: string[]): string {
       const issue = Number(required(v.issue, '--issue'));
       const plan = json(required(v.plan, '--plan')) as { files?: string[] };
       const state = queueState(required(v.raw, '--raw'), issue);
-      return JSON.stringify(admit({ issue, files: plan.files ?? [] }, state.active, limit(v), state.waiting));
+      return JSON.stringify(admitPlan({ issue, files: plan.files ?? [] }, state, limit(v)));
     }
     case 'queue-gate': {
       // Przed planem: zależności ze specu i limit WIP. Treść issue z danych kolejki, które pobrał queue-raw.sh.
