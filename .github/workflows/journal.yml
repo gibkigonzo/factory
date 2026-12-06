@@ -63,9 +63,13 @@ jobs:
           npm ci --prefix factory --omit=dev --no-audit --no-fund
           gh label create idea --force --description 'Notatka: pomysł bez specu' >/dev/null
           gh label create follow-up --force --description "Uwagi recenzentów, które zostały w scalonym PR" >/dev/null
+          gh label create design-system --force --description "Do dodania w Design Systemie; nie na taśmę" >/dev/null
           gh api --paginate "repos/$GH_REPO/issues/$PR/comments" --jq '.[] | {user: {login: .user.login}, body}' | jq -s . > "$RUNNER_TEMP/comments.json"
-          gh issue list --label follow-up --state all --limit 200 --json number,body,state > "$RUNNER_TEMP/existing.json"
-          # Drobiazgi (low) idą do jednej otwartej zbiorczej notatki projektu, a uwagi medium i wyżej do osobnej notatki PR.
+          gh issue list --label follow-up --state all --limit 200 --json number,body,state > "$RUNNER_TEMP/follow-up.json"
+          gh issue list --label design-system --state all --limit 200 --json number,body,state > "$RUNNER_TEMP/design-system.json"
+          jq -s 'add' "$RUNNER_TEMP/follow-up.json" "$RUNNER_TEMP/design-system.json" > "$RUNNER_TEMP/existing.json"
+          # Drobiazgi (low) idą do jednej otwartej zbiorczej notatki projektu, uwagi medium i wyżej do osobnej notatki PR,
+          # a nowe elementy wyglądu spoza Design Systemu do notatki `design-system`.
           COLLECTIVE=$(jq -r '[.[] | select(.state == "OPEN" and (.body | contains("<!-- factory:follow-up-minor -->")))][0].number // empty' "$RUNNER_TEMP/existing.json")
           if [ -n "$COLLECTIVE" ]; then
             gh api --paginate "repos/$GH_REPO/issues/$COLLECTIVE/comments" --jq '[.[] | {body}]' | jq -s 'add // []' > "$RUNNER_TEMP/collective.json"
@@ -79,6 +83,12 @@ jobs:
             jq -r .note.body <<<"$OUT" > "$RUNNER_TEMP/note.md"
             URL=$(gh issue create --title "$(jq -r .note.title <<<"$OUT")" --body-file "$RUNNER_TEMP/note.md" --label idea --label follow-up)
             echo "::notice::Notatka z uwagami recenzentów: $URL"
+          fi
+          if jq -e '.design' <<<"$OUT" >/dev/null; then
+            # Bez `idea`: notatkę czyta sesja z Design Systemem, a nie sesja backlogu.
+            jq -r .design.body <<<"$OUT" > "$RUNNER_TEMP/design.md"
+            URL=$(gh issue create --title "$(jq -r .design.title <<<"$OUT")" --body-file "$RUNNER_TEMP/design.md" --label design-system)
+            echo "::notice::Notatka do Design Systemu: $URL"
           fi
           if jq -e '.minor' <<<"$OUT" >/dev/null; then
             if [ -z "$COLLECTIVE" ]; then

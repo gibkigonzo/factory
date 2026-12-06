@@ -8,4 +8,6 @@ Gdy właściciel dyskutuje w sesji spec albo plan zadania taśmy, wynik zapisuje
 
 Przed pracą na ścieżkach z wytycznych przeczytaj je: pliki projektu z `guidelines` w `factory.yml` i wytyczne typu projektu z fabryki w `.claude/factory/guidelines/` dla presetów z `extends` (np. `web-mockups.md` dla `web`: makiety i Design System). Wytyczne projektu mają pierwszeństwo.
 
+Gdy właściciel pracuje w sesji nad Design Systemem („robimy Design System”), zacznij od listy otwartych issue z etykietą `design-system`: to elementy wyglądu, które czekają na dodanie w Claude Design. Sesja backlogu je pomija.
+
 Gdy właściciel chce zrobić spece z wielu notatek naraz („sesja backlogu”), użyj spec-writera w trybie sesji backlogu: najpierw lista notatek i pytanie, które pominąć.

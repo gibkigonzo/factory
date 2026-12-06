@@ -128,6 +128,8 @@ describe('workflowy fabryki', () => {
     const note = job.steps?.find((step) => step.name === 'Notatka z uwagami recenzentów');
     assert.match(String(note?.run), /cli\.ts follow-up/);
     assert.match(String(note?.run), /--label idea --label follow-up/);
+    assert.match(String(note?.run), /--label design-system\)/);
+    assert.doesNotMatch(String(note?.run), /--label idea --label design-system/);
     assert.match(workflows.risk!.text, /cli\.ts" report [^\n]*\\\n\s*--evidence "\$W\/evidence\.json"/);
   });
 

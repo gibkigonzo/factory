@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import type { Assessment, Review } from '../risk/types.ts';
-import { followUpBlock, followUpNote, followUpSection, MINOR_MARKER, noteMarker, parseFollowUps, remainingFindings } from './followup.ts';
+import { designMarker, followUpBlock, followUpNote, followUpPlan, followUpSection, MINOR_MARKER, noteMarker, parseFollowUps, remainingFindings } from './followup.ts';
 import type { FollowUpPlan } from './followup.ts';
 import { renderReport, REPORT_MARKER } from './report.ts';
 
@@ -37,6 +37,27 @@ describe('uwagi recenzentów, które zostały w PR', () => {
     assert.deepEqual(items.map((f) => `${f.severity}:${f.perspective}`), ['medium:security', 'medium:spec', 'low:tests']);
     assert.equal(items[1]!.issue, 'Bez zadania (poza zakresem tego PR): wiersze Etap i Koszt w karcie Zadanie z makiety task-blocked.html');
     assert.match(followUpNote({ pr: 5, items }).body, /### medium · spec\n\nBez zadania \(poza zakresem tego PR\)/);
+  });
+
+  it('elementy spoza Design Systemu: osobna notatka design-system, bez powtórzeń i bez notatki z uwagami', () => {
+    const items = remainingFindings([
+      { ...review('ux-visual', []), design_system: ['Card: wariant obrysu emphasis i destructive, z makiety task.html'] },
+      { ...review('spec', []), design_system: ['card: wariant obrysu emphasis i destructive, z makiety task.html'] },
+    ]);
+    assert.deepEqual(items, [{ perspective: 'ux-visual', severity: 'medium', issue: 'Card: wariant obrysu emphasis i destructive, z makiety task.html', kind: 'design-system' }]);
+    const report = renderReport({ level: 'Medium', split: false, rules: [], gates: { status: 'pass', findings: [] } }, undefined, [
+      { ...review('ux-visual', []), design_system: ['Card: wariant obrysu'] },
+    ]);
+    assert.match(report, /- Design System · ux-visual: Card: wariant obrysu/);
+    assert.match(report, /notatki `design-system`/);
+    assert.equal(parseFollowUps(report)[0]?.kind, 'design-system');
+    const plan = followUpPlan({ pr: 9, title: 'Karta', items, existing: [], collective: [] });
+    assert.equal(plan.note, undefined);
+    assert.equal(plan.minor, undefined);
+    assert.equal(plan.design?.title, 'Do Design Systemu po PR #9: Karta');
+    assert.match(plan.design!.body, /- \[ \] Card: wariant obrysu emphasis i destructive, z makiety task\.html _\(ux-visual\)_/);
+    assert.ok(plan.design!.body.startsWith(designMarker(9)));
+    assert.equal(followUpPlan({ pr: 9, items, existing: [plan.design!.body], collective: [] }).design, undefined, 'bez dubla');
   });
 
   it('raport pokazuje uwagi i niesie je w ukrytym bloku; bez uwag raport się nie zmienia', () => {
