@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { changed, configWith } from './fixtures.ts';
 import { loadConfig } from '../config/load.ts';
-import { behaviorRule, sizeRule, testsRule, zoneOf, zonesRule } from './rules.ts';
+import { behaviorRule, globSpecificity, sizeRule, testsRule, zoneOf, zonesRule } from './rules.ts';
 
 const config = configWith();
 
@@ -110,6 +110,52 @@ describe('reguła 3: brak testów', () => {
   it('nie dotyczy plików, które nie są kodem, samych testów ani ścieżek spoza mapy', () => {
     const files = [changed('docs/guide.md'), changed('src/components/A.test.ts'), changed('scripts/x.ts')];
     assert.equal(testsRule(files, [], config).level, 'Low');
+  });
+});
+
+describe('strefy projektu mają pierwszeństwo przed presetami', () => {
+  const load = (zones: string) => {
+    const result = loadConfig(`project: app\nextends: [base, typescript, web, rust, tauri]\ncommands: { test: t, build: b }\nzones:\n${zones}`, 'factory.yml');
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    return result.config;
+  };
+
+  it('wpis projektu tak konkretny jak wzorzec presetu obniża strefę, a raport mówi, co zastąpił', () => {
+    const app = load("  code: ['src/lib/**', 'src/router/index.ts']\n");
+    assert.deepEqual(zoneOf('src/lib/factory/board.ts', app), { zone: 'code', level: 'Low', replaced: 'shared z presetu web' });
+    assert.equal(zoneOf('src/router/index.ts', app).zone, 'code', 'konkretniejszy wzorzec projektu też wygrywa');
+    assert.equal(zoneOf('src/router/routes.ts', app).zone, 'shared', 'bez wpisu projektu zostaje strefa presetu');
+    const result = zonesRule([changed('src/lib/factory/board.ts')], app);
+    assert.equal(result.level, 'Low');
+    assert.deepEqual(result.reasons, ['src/lib/factory/board.ts: strefa code (projekt zastępuje shared z presetu web)']);
+  });
+
+  it('szerszy wzorzec projektu nie obniża konkretniejszego wzorca presetu', () => {
+    const app = load("  code: ['src/**']\n");
+    assert.equal(zoneOf('src/lib/api.ts', app).zone, 'shared');
+    assert.equal(zoneOf('src/features/board/Board.tsx', app).zone, 'code');
+  });
+
+  it('projekt nie obniży stref factory i security, ale może podnieść każdą ścieżkę', () => {
+    const app = load("  code: ['.github/workflows/factory.yml', 'src-tauri/capabilities/**', 'src-tauri/tauri.conf.json']\n  shared: ['src/features/auth/**']\n");
+    assert.equal(zoneOf('.github/workflows/factory.yml', app).zone, 'factory');
+    assert.equal(zoneOf('src-tauri/capabilities/default.json', app).zone, 'security');
+    assert.equal(zoneOf('src-tauri/tauri.conf.json', app).zone, 'security');
+    assert.equal(zoneOf('src/features/auth/Login.tsx', app).zone, 'shared');
+  });
+
+  it('konkretność wzorca to liczba segmentów bez * i ?', () => {
+    assert.equal(globSpecificity('src/lib/**'), 2);
+    assert.equal(globSpecificity('src/**'), 1);
+    assert.equal(globSpecificity('**/vite.config.*'), 0);
+    assert.equal(globSpecificity('vite.config.ts'), 1);
+  });
+
+  it('konfiguracja zna warstwę każdego wzorca strefy', () => {
+    const app = load("  code: ['src/lib/**']\n");
+    assert.ok(app.zone_sources?.some((s) => s.zone === 'code' && s.glob === 'src/lib/**' && s.layer === 'project'));
+    assert.ok(app.zone_sources?.some((s) => s.zone === 'shared' && s.glob === 'src/lib/**' && s.layer === 'web'));
+    assert.ok(app.zone_sources?.some((s) => s.zone === 'factory' && s.glob === '.github/**' && s.layer === 'base'));
   });
 });
 

@@ -221,6 +221,8 @@ Warstwy składają się w kolejności `base` → presety z `extends` → `factor
 | `wip_limit`, `daily_runs` | `base`, projekt | zadania naraz i dzienny limit przebiegów z Claude |
 | `evidence.screenshots` | projekt | komenda zrzutów ekranu |
 
+Strefa pliku to najwyższa z pasujących, z jednym wyjątkiem: wpis w `zones` projektu wygrywa ze strefą z presetu także wtedy, gdy jest niższy, np. `code: ["src/lib/**"]` obniża `src/lib/**` z `shared` presetu `web`. Działa to tylko, gdy wzorzec projektu jest co najmniej tak konkretny jak wzorzec presetu (liczba segmentów ścieżki bez `*` i `?`: `src/**` nie obniży `src/lib/**`). Stref `factory` i `security` projekt nie obniża, może je tylko podnieść. Raport ryzyka pokazuje każde zastąpienie przy pliku.
+
 Błąd walidacji wskazuje plik i pole.
 
 ### Agenci

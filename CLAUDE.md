@@ -57,6 +57,7 @@ Jak taśma działa, opisuje README. Tu są decyzje i ich powody.
 
 - Warstwy: `base` → presety z `extends` → `factory.yml`. Listy się sumują, pojedyncze wartości nadpisuje późniejsza warstwa. Schemat jest w `scripts/config/spec.ts`.
 - Projekt nie zmienia progów z `base`; może dodać wyjątek od bramki jakości dla ścieżki, zawsze z powodem.
+- Strefa z `factory.yml` projektu wygrywa ze strefą z presetu, także niższą (6 grudnia 2026), bo preset zna typ projektu, a nie jego układ. Warunki: wzorzec projektu co najmniej tak konkretny jak wzorzec presetu (liczba segmentów bez `*` i `?`), a strefy `factory` i `security` tylko w górę. Każde zastąpienie widać w raporcie ryzyka, a zmiana `factory.yml` i tak jest High. Lekcja z aplikacji: wpis `src/lib/**` w `code` nic nie zmieniał, bo preset `web` daje tej ścieżce `shared`, a z sumy list wygrywał wyższy poziom. Odrzucone: usunięcie presetu `web` z aplikacji (trzeba by przepisać jego pozostałe wpisy ręcznie).
 - Koszt pilnuje `daily_runs`, dzienny limit przebiegów z Claude (plan, implementacja, recenzja). Nowe zadanie ponad limit czeka do jutra; rundy poprawek otwartego PR limitu nie sprawdzają.
 
 ### Perspektywy i modele (7 listopada 2026)

@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LineCounter, parseDocument, visit } from 'yaml';
 import { BASE_ONLY, FILE_CLASSES, PRESET_FIELDS, PROJECT_ONLY, REQUIRED, SCHEMA } from './spec.ts';
-import type { FactoryConfig, LayerKind } from './spec.ts';
+import type { FactoryConfig, LayerKind, ZoneSource } from './spec.ts';
 import { check, describe, isObject, joinPath } from './validate.ts';
 import type { Issue } from './validate.ts';
 
@@ -52,7 +52,19 @@ export function loadConfig(text: string, file: string, presets: PresetSource = p
   const merged = mergeLayers(layers.map((l) => l.data));
   errors.push(...checkReviewerModels(merged, project.file));
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, config: withDefaults(merged) };
+  return { ok: true, config: { ...withDefaults(merged), zone_sources: zoneSources(layers) } };
+}
+
+/** Wzorce stref z nazwą warstwy, z której pochodzą: `base`, preset (np. `web`) albo `project`. */
+function zoneSources(layers: Layer[]): ZoneSource[] {
+  return layers.flatMap((layer) => {
+    const zones = layer.data.zones;
+    if (!isObject(zones)) return [];
+    const name = layer.kind === 'project' ? 'project' : layer.file.replace(/^presets\//, '').replace(/\.yml$/, '');
+    return Object.entries(zones).flatMap(([zone, globs]) =>
+      Array.isArray(globs) ? globs.filter((g): g is string => typeof g === 'string').map((glob) => ({ zone, glob, layer: name })) : [],
+    );
+  });
 }
 
 /** Model i wysiłek można ustawić tylko dla perspektywy, która jest włączona, albo jako `default`. */
