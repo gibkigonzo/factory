@@ -82,7 +82,7 @@ export function planPrompt(ctx: PromptContext): string {
       'Plan dla człowieka (podejście, pliki, testy, założenia) wpisz w Markdown w pole `details`.',
       ...guidelinesTask(readGuidelines(ctx.work)),
       ...(owner
-        ? [`Rozmowa z właścicielem o planie (pytania taśmy i jego komendy \`/plan\`, od najstarszego): \`${owner}\`. Jego uwagi to decyzje ważniejsze od specu; krótka odpowiedź, np. „A”, dotyczy ostatniego pytania taśmy przed nią. Na każdą uwagę odpowiedz w \`replies\`.`]
+        ? [`Rozmowa z właścicielem o planie (pytania taśmy i jego komendy \`/plan\`, od najstarszego): \`${owner}\`. Jego uwagi to decyzje ważniejsze od specu; krótka odpowiedź, np. „A”, dotyczy ostatniego pytania taśmy przed nią, a numer przed literą albo dwukropkiem („2B”, „2: tylko CSV”) wskazuje pytanie z tej listy. Na każdą uwagę odpowiedz w \`replies\`.`]
         : []),
     ]),
   ].join('\n\n');
