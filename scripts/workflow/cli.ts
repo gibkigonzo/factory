@@ -10,7 +10,7 @@ import type { Question } from '../agents/output.ts';
 import { READ_DIR } from '../config/spec.ts';
 import type { FactoryConfig } from '../config/spec.ts';
 import type { Assessment, Evidence, Review } from '../risk/types.ts';
-import { collectIssueTasks, collectLineProblems, collectRecords, factoryIssues, stopState } from '../journal/collect.ts';
+import { collectIssueTasks, collectLineProblems, collectQueueWaits, collectRecords, factoryIssues, stopState } from '../journal/collect.ts';
 import { journalCsv, journalJson, problemsCsv, taskRows } from '../journal/export.ts';
 import { renderJournal } from '../journal/journal.ts';
 import { readyComment, readyRecord } from '../journal/ready.ts';
@@ -29,6 +29,8 @@ import type { SkippedFile } from './lockfiles.ts';
 import { matchesAny } from '../risk/glob.ts';
 import { addedLines, duplicateBlocks, duplicatesReport, introducedBy, repeatedClasses } from '../quality/duplicates.ts';
 import { isDue, newNotes, runComment, TRACKING_BODY, TRACKING_TITLE } from '../quality/architecture.ts';
+import { hotFiles, hotFilesReport } from '../quality/hotfiles.ts';
+import type { RecentPull } from '../quality/hotfiles.ts';
 import { conventionSignals } from '../quality/conventions.ts';
 import type { RawPull } from '../quality/conventions.ts';
 import type { ArchitectureOutput } from '../quality/architecture.ts';
@@ -88,6 +90,7 @@ function options(args: string[]) {
       limit: { type: 'string' },
       round: { type: 'string', default: '0' },
       waiting: { type: 'string' },
+      admit: { type: 'string' },
       runs: { type: 'string' },
       name: { type: 'string' },
       base: { type: 'string' },
@@ -134,6 +137,17 @@ function waiting(value: string | undefined): 'queue' | 'approval' | undefined {
   if (value === undefined || value === '') return undefined;
   if (value !== 'queue' && value !== 'approval') throw new UsageError(`--waiting: queue albo approval, jest: ${value}`);
   return value;
+}
+
+/** Wynik `queue-admit` z pliku: wspólne pliki, na które czeka zadanie; bez pliku albo bez kolizji nic. */
+function admission(path: string | undefined): { issues: number[]; files: string[] } | undefined {
+  const value = path ? (optionalJson(path) as { clash?: { issues?: unknown; files?: unknown } } | undefined) : undefined;
+  const clash = value?.clash;
+  if (!clash || !Array.isArray(clash.issues) || !Array.isArray(clash.files)) return undefined;
+  return {
+    issues: clash.issues.filter((n): n is number => Number.isInteger(n) && n > 0),
+    files: clash.files.filter((f): f is string => typeof f === 'string' && f.length > 0),
+  };
 }
 
 function evidence(v: Values): string {
@@ -240,7 +254,14 @@ function run(command: string | undefined, rest: string[]): string {
       return plan.note || plan.minor || plan.design ? JSON.stringify(plan) : '';
     }
     case 'plan-comment':
-      return planComment(json(required(v.plan, '--plan')) as Parameters<typeof planComment>[0], v.note, usageFile(v.usage), waiting(v.waiting));
+      return planComment(
+        json(required(v.plan, '--plan')) as Parameters<typeof planComment>[0],
+        v.note,
+        usageFile(v.usage),
+        waiting(v.waiting),
+        undefined,
+        admission(v.admit),
+      );
     case 'install-commands': {
       const plan = json(required(v.plan, '--plan')) as { dependencies?: Dependency[] };
       const result = installCommands(plan.dependencies ?? [], config(v.config));
@@ -300,6 +321,7 @@ function run(command: string | undefined, rest: string[]): string {
         filesUrl: v['files-url'],
         problems: collectLineProblems(raw),
         stopped: stopState(raw),
+        queueWaits: collectQueueWaits(raw),
       });
     }
     case 'journal-export': {
@@ -310,7 +332,10 @@ function run(command: string | undefined, rest: string[]): string {
       const problems = collectLineProblems(raw);
       writeFileSync(join(out, 'journal.csv'), journalCsv(rows));
       writeFileSync(join(out, 'problemy.csv'), problemsCsv(problems));
-      writeFileSync(join(out, 'journal.json'), journalJson(rows, new Date().toISOString(), { problems, stopped: stopState(raw) }));
+      writeFileSync(
+        join(out, 'journal.json'),
+        journalJson(rows, new Date().toISOString(), { problems, stopped: stopState(raw), queueWaits: collectQueueWaits(raw) }),
+      );
       return `Statystyki: ${rows.length} zadań`;
     }
     case 'journal-issues':
@@ -425,6 +450,18 @@ function run(command: string | undefined, rest: string[]): string {
       // Wytyczne z presetów zmienia fabryka, nie projekt, więc przegląd instrukcji ich nie proponuje.
       const guidelines = cfg.guidelines.filter((g) => !g.factory).map((g) => ({ path: g.path, exists: existsSync(g.path), about: g.about, paths: g.paths }));
       writeFileSync(required(v.out, '--out'), conventionSignals(pulls, { claudeLines, guidelines }));
+      return '';
+    }
+    case 'hot-files': {
+      // Gorące pliki kolejki z ostatnich scalonych PR fabryki (--raw: PR z plikami, datami i komentarzami PR i issue).
+      // Liczba linii z repo w katalogu roboczym; pliku, którego już nie ma, nie pokazujemy.
+      const pulls = (optionalJson(required(v.raw, '--raw')) as RecentPull[] | undefined) ?? [];
+      const lines = (file: string) => {
+        if (file.startsWith('/') || file.split('/').includes('..') || !existsSync(file) || !statSync(file).isFile()) return undefined;
+        const text = readFileSync(file, 'utf8');
+        return text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+      };
+      writeFileSync(required(v.out, '--out'), hotFilesReport(hotFiles(pulls, lines), pulls.length, v.limit ? Number(v.limit) : undefined));
       return '';
     }
     case 'architecture-comment': {

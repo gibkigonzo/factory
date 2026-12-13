@@ -96,6 +96,9 @@ export function architecturePrompt(ctx: PromptContext & { max: number; conventio
       `Raport powtórzeń z całego repo (skrypt fabryki): \`${ctx.work}/duplicates.md\`.`,
       `Ostatnie scalone PR fabryki z listą zmienionych plików: \`${ctx.work}/recent.md\`.`,
       `Otwarte notatki (propozycje refaktoru i instrukcji), których nie powtarzasz: \`${ctx.work}/open.md\`.`,
+      ...(existsSync(`${ctx.work}/hot-files.md`)
+        ? [`Gorące pliki kolejki (skrypt fabryki: pliki, przez które zadania szły po kolei, z czasem oczekiwań i liczbą linii): \`${ctx.work}/hot-files.md\`.`]
+        : []),
       `\`factory.yml\` złożony z warstw (JSON): \`${ctx.work}/config.json\`. Konwencje projektu są w \`CLAUDE.md\` w katalogu roboczym.`,
       `Najwyżej ${ctx.max} propozycji refaktoru.`,
       ...(conventions && existsSync(`${ctx.work}/conventions.md`)

@@ -114,21 +114,26 @@ jobs:
           } > "$W/recent.md"
           # Sygnały dla przeglądu instrukcji: opis PR, komentarze PR i komentarze issue zadania (plan). Treść to dane.
           echo '[]' > "$RUNNER_TEMP/pulls.json"
+          # Daty PR i pliki służą też do gorących plików kolejki (oczekiwania i zadania na tym samym pliku naraz).
           while IFS=$'\t' read -r NUMBER TITLE; do
-            BODY=$(gh api "repos/$GH_REPO/pulls/$NUMBER" --jq '.body // ""')
+            gh api "repos/$GH_REPO/pulls/$NUMBER" --jq '{body: (.body // ""), created_at, merged_at}' > "$RUNNER_TEMP/pr.json"
+            BODY=$(jq -r .body "$RUNNER_TEMP/pr.json")
+            gh api --paginate "repos/$GH_REPO/pulls/$NUMBER/files?per_page=100" --jq '.[].filename' | jq -R . | jq -s . > "$RUNNER_TEMP/files.json"
             gh api --paginate "repos/$GH_REPO/issues/$NUMBER/comments?per_page=100" \
-              --jq '.[] | {body, author_association, user: {login: .user.login}}' > "$RUNNER_TEMP/comments.jsonl"
+              --jq '.[] | {body, created_at, author_association, user: {login: .user.login}}' > "$RUNNER_TEMP/comments.jsonl"
             ISSUE=$(grep -oiE 'closes #[0-9]+' <<<"$BODY" | head -1 | grep -oE '[0-9]+' || true)
             if [ -n "$ISSUE" ]; then
               gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments?per_page=100" \
-                --jq '.[] | {body, author_association, user: {login: .user.login}}' >> "$RUNNER_TEMP/comments.jsonl"
+                --jq '.[] | {body, created_at, author_association, user: {login: .user.login}}' >> "$RUNNER_TEMP/comments.jsonl"
             fi
-            jq -s --argjson number "$NUMBER" --arg title "$TITLE" --arg body "$BODY" \
-              '{number: $number, title: $title, body: $body, comments: .}' "$RUNNER_TEMP/comments.jsonl" > "$RUNNER_TEMP/pull.json"
+            jq -s --argjson number "$NUMBER" --arg title "$TITLE" --slurpfile pr "$RUNNER_TEMP/pr.json" --slurpfile files "$RUNNER_TEMP/files.json" \
+              '{number: $number, title: $title, body: $pr[0].body, created_at: $pr[0].created_at, merged_at: $pr[0].merged_at, files: $files[0], comments: .}' \
+              "$RUNNER_TEMP/comments.jsonl" > "$RUNNER_TEMP/pull.json"
             jq -s '.[0] + [.[1]]' "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/pull.json" > "$RUNNER_TEMP/pulls.next.json"
             mv "$RUNNER_TEMP/pulls.next.json" "$RUNNER_TEMP/pulls.json"
           done < "$RUNNER_TEMP/recent.tsv"
           node "$F/scripts/workflow/cli.ts" conventions-signals --config "$W/config.json" --raw "$RUNNER_TEMP/pulls.json" --out "$W/conventions.md" > /dev/null
+          node "$F/scripts/workflow/cli.ts" hot-files --raw "$RUNNER_TEMP/pulls.json" --out "$W/hot-files.md" > /dev/null
           for LABEL in refactor conventions; do
             gh issue list --label "$LABEL" --state open --limit 200 --json number,title --jq '.[] | "- #\(.number) \(.title)"'
           done > "$W/open.md"

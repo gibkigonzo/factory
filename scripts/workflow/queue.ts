@@ -39,7 +39,13 @@ export interface QueueState {
   dependencies: Record<number, DependencyState>;
 }
 
-export type Admission = { start: true } | { start: false; reason: string };
+/** Zadania, na które czeka zadanie, i wspólne pliki: z tego dziennik liczy wąskie gardła kolejki. */
+export interface Clash {
+  issues: number[];
+  files: string[];
+}
+
+export type Admission = { start: true } | { start: false; reason: string; clash?: Clash };
 
 const SHOWN = 3;
 
@@ -57,7 +63,8 @@ export function admit(task: Task, active: readonly Task[], limit: number, ahead:
     .filter((c) => c.files.length > 0);
   if (clashes.length > 0) {
     const files = [...new Set(clashes.flatMap((c) => c.files))].sort();
-    return { start: false, reason: `Czeka na ${clashes.map((c) => `#${c.issue}`).join(', ')}: wspólne pliki ${shown(files)}.` };
+    const issues = clashes.map((c) => c.issue);
+    return { start: false, reason: `Czeka na ${issues.map((n) => `#${n}`).join(', ')}: wspólne pliki ${shown(files)}.`, clash: { issues, files } };
   }
   if (others.length >= limit) return { start: false, reason: `Kolejka pełna: ${others.length} z ${limit} zadań w toku.` };
   return { start: true };

@@ -367,6 +367,7 @@ jobs:
             else
               bash factory/scripts/workflow/queue-raw.sh queue
               ADMIT=$(node factory/scripts/workflow/cli.ts queue-admit --raw queue --issue "$ISSUE" --plan plan.json --limit "$LIMIT")
+              printf '%s' "$ADMIT" > admit.json   # wspólne pliki trafiają do bloku factory:queue-wait dla dziennika
               if [ "$(jq -r .start <<<"$ADMIT")" != true ]; then
                 WAITING=queue
                 NOTE="$(jq -r .reason <<<"$ADMIT") Implementer ruszy sam, gdy zadanie się zwolni."
@@ -374,7 +375,7 @@ jobs:
             fi
           fi
           printf '%s' "$USAGE" > usage.json
-          node factory/scripts/workflow/cli.ts plan-comment --plan plan.json --note "$NOTE" --waiting "$WAITING" --usage usage.json > comment.md
+          node factory/scripts/workflow/cli.ts plan-comment --plan plan.json --note "$NOTE" --waiting "$WAITING" --admit admit.json --usage usage.json > comment.md
           gh issue comment "$ISSUE" --body-file comment.md
           # Nowy plan zaczyna od czystego stanu: etykiety poprzedniej próby nie mogą zostać.
           for label in ready blocked needs-approval queued question; do gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true; done

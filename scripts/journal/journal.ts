@@ -1,7 +1,8 @@
 // Dziennik taśmy: treść przypiętego issue z etykietą factory:journal. Lista zamiast tabel, bo czyta się go na telefonie.
 
 import { LEVELS } from '../config/spec.ts';
-import type { IssueRecord, LineProblemRecord, PrRecord, StopState } from './collect.ts';
+import { queueFileStats } from './collect.ts';
+import type { IssueRecord, LineProblemRecord, PrRecord, QueueWaitRecord, StopState } from './collect.ts';
 import { computeMetrics, percent } from './metrics.ts';
 import type { Action } from './ready.ts';
 
@@ -41,6 +42,24 @@ export interface JournalExtras {
   problems?: readonly LineProblemRecord[];
   /** Taśma zatrzymana komendą /stop. */
   stopped?: StopState;
+  /** Oczekiwania w kolejce na wspólne pliki. */
+  queueWaits?: readonly QueueWaitRecord[];
+}
+
+const SHOWN_FILES = 5;
+
+/** Kolejka: ile zadania czekały na wspólne pliki i które pliki zatrzymywały je najdłużej. */
+function queueLines(waits: readonly QueueWaitRecord[]): string[] {
+  if (!waits.length) return ['- Brak oczekiwań na wspólne pliki.'];
+  const files = queueFileStats(waits);
+  const tasks = new Set(waits.map((w) => w.issue)).size;
+  const hours = waits.reduce((sum, w) => sum + w.hours, 0);
+  const waiting = waits.filter((w) => !w.until).length;
+  return [
+    `- Oczekiwania na wspólne pliki: ${waits.length} (zadań: ${tasks}), razem ${decimal(hours)} h${waiting ? `, teraz czeka: ${waiting}` : ''}`,
+    'Pliki, które najdłużej zatrzymywały kolejkę (przegląd architektury proponuje ich podział):',
+    ...files.slice(0, SHOWN_FILES).map((f) => `- \`${f.file}\`: ${decimal(f.hours)} h, oczekiwań ${f.waits}, zadań ${f.tasks}`),
+  ];
 }
 
 const SHOWN_PROBLEMS = 10;
@@ -88,6 +107,10 @@ export function renderJournal(records: readonly PrRecord[], updated: string, ext
       : ['- Brak pomiarów: zużycie zapisują etapy uruchomione po włączeniu pomiaru.']),
     ...(tasks.length ? [`- Zadania bez PR (blokada, podział, odrzucenie, czekające): ${tasks.length}, razem ${usd(tasksCost)}`] : []),
     ...(prsCost + tasksCost > 0 ? [`- Razem wszystkie zadania: ${usd(prsCost + tasksCost)}`] : []),
+    '',
+    '## Kolejka',
+    '',
+    ...queueLines(extras.queueWaits ?? []),
     '',
     '## Problemy taśmy',
     '',

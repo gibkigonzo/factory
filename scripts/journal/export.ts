@@ -3,7 +3,7 @@
 // Pliki leżą na gałęzi factory-journal i odświeżają się razem z dziennikiem.
 
 import type { Usage } from '../workflow/usage.ts';
-import type { IssueRecord, LineProblemRecord, PrRecord, StopState } from './collect.ts';
+import type { IssueRecord, LineProblemRecord, PrRecord, QueueWaitRecord, StopState } from './collect.ts';
 
 export interface TaskRow {
   issue?: number;
@@ -125,9 +125,17 @@ export function problemsCsv(problems: readonly LineProblemRecord[]): string {
 export function journalJson(
   rows: readonly TaskRow[],
   updated: string,
-  extras: { problems?: readonly LineProblemRecord[]; stopped?: StopState } = {},
+  extras: { problems?: readonly LineProblemRecord[]; stopped?: StopState; queueWaits?: readonly QueueWaitRecord[] } = {},
 ): string {
   const total = round4(rows.reduce((sum, r) => sum + r.cost, 0));
-  const data = { updated, stopped: extras.stopped ?? null, tasks: rows.length, cost: total, rows, lineProblems: extras.problems ?? [] };
+  const data = {
+    updated,
+    stopped: extras.stopped ?? null,
+    tasks: rows.length,
+    cost: total,
+    rows,
+    lineProblems: extras.problems ?? [],
+    queueWaits: extras.queueWaits ?? [],
+  };
   return JSON.stringify(data, null, 2) + '\n';
 }
