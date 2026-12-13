@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { admit, admitPlan, closedDependencies, gate, queueState, release, splitDependencies } from './queue.ts';
 import type { QueueState, WaitingTask } from './queue.ts';
-import { planComment } from './render.ts';
+import { parseQueueWaits, planComment } from './render.ts';
 
 const task = (issue: number, ...files: string[]) => ({ issue, files });
 const planned = (issue: number, ...files: string[]): WaitingTask => ({ issue, files, planned: true, approved: false, dependsOn: [] });
@@ -59,7 +59,32 @@ describe('kolejka zadań', () => {
 
   it('czeka na zadanie ze wspólnymi plikami i mówi, na które', () => {
     const verdict = admit(task(3, 'app/app.vue', 'app/x.vue'), [task(1, 'app/app.vue'), task(2, 'app/y.vue')], 5);
-    assert.deepEqual(verdict, { start: false, reason: 'Czeka na #1: wspólne pliki `app/app.vue`.' });
+    assert.deepEqual(verdict, {
+      start: false,
+      reason: 'Czeka na #1: wspólne pliki `app/app.vue`.',
+      clash: { issues: [1], files: ['app/app.vue'] },
+    });
+  });
+
+  it('plan czekający na wspólne pliki niesie blok factory:queue-wait dla dziennika', () => {
+    const at = '2026-12-13T08:00:00Z';
+    const plan = { decision: 'planned', summary: 's', expected_level: 'Low', size: { lines: 1, files: 1 }, files: [], acceptance: [], assumptions: [] };
+    const verdict = admit(task(3, 'e2e/fixtures/data.json', 'src/a.ts'), [task(1, 'e2e/fixtures/data.json'), task(2, 'src/a.ts')], 5);
+    assert.equal(verdict.start, false);
+    const clash = verdict.start ? undefined : verdict.clash;
+    const comment = planComment(plan, 'Czeka.', [], 'queue', at, clash);
+    assert.deepEqual(parseQueueWaits(comment), [{ blocked_by: [1, 2], files: ['e2e/fixtures/data.json', 'src/a.ts'], at }]);
+    assert.deepEqual(parseQueueWaits(planComment(plan, undefined, [], 'approval', at, clash)), [], 'czekanie na zgodę to nie kolejka');
+    assert.deepEqual(parseQueueWaits(planComment(plan, undefined, [], 'queue', at)), [], 'pełny limit WIP bez wspólnych plików nie daje bloku');
+  });
+
+  it('odrzuca blok factory:queue-wait bez plików, z błędnym numerem albo datą', () => {
+    const block = (value: object) => `<!-- factory:queue-wait ${JSON.stringify(value)} -->`;
+    const at = '2026-12-13T08:00:00Z';
+    assert.deepEqual(parseQueueWaits(block({ blocked_by: [1], files: [], at })), []);
+    assert.deepEqual(parseQueueWaits(block({ blocked_by: ['1'], files: ['a'], at })), []);
+    assert.deepEqual(parseQueueWaits(block({ blocked_by: [1], files: ['a'], at: 'wczoraj' })), []);
+    assert.deepEqual(parseQueueWaits('<!-- factory:queue-wait {nie json} -->'), []);
   });
 
   it('czeka, gdy limit WIP jest pełny', () => {
@@ -91,8 +116,8 @@ describe('kolejka zadań', () => {
   it('po planie: blokują w toku i wcześniejsze czekające, a późniejsze czekające nie, więc dwa zadania nie czekają na siebie', () => {
     const state = queue({ active: [task(1, 'src/a.ts')], waiting: [planned(80, 'e2e/f.json'), planned(98, 'e2e/f.json', 'src/b.ts')] });
     assert.deepEqual(admitPlan(task(80, 'e2e/f.json'), state, 5), { start: true }, 'późniejsze #98 nie blokuje #80');
-    assert.deepEqual(admitPlan(task(98, 'e2e/f.json'), state, 5), { start: false, reason: 'Czeka na #80: wspólne pliki `e2e/f.json`.' });
-    assert.deepEqual(admitPlan(task(80, 'src/a.ts'), state, 5), { start: false, reason: 'Czeka na #1: wspólne pliki `src/a.ts`.' });
+    assert.deepEqual(admitPlan(task(98, 'e2e/f.json'), state, 5), { start: false, reason: 'Czeka na #80: wspólne pliki `e2e/f.json`.', clash: { issues: [80], files: ['e2e/f.json'] } });
+    assert.deepEqual(admitPlan(task(80, 'src/a.ts'), state, 5), { start: false, reason: 'Czeka na #1: wspólne pliki `src/a.ts`.', clash: { issues: [1], files: ['src/a.ts'] } });
     // Kolejka wpuszcza te same zadania w tej samej kolejności: #80 rusza, a #98 czeka.
     assert.deepEqual(release(queue({ waiting: [planned(80, 'e2e/f.json'), planned(98, 'e2e/f.json')] }), 5).map((s) => s.issue), [80]);
   });
@@ -142,6 +167,7 @@ describe('kolejka zadań', () => {
       assert.deepEqual(admitPlan({ issue: 98, files: ['src/TaskCard.tsx'] }, queueState(dir, 98), 2), {
         start: false,
         reason: 'Czeka na #81: wspólne pliki `src/TaskCard.tsx`.',
+        clash: { issues: [81], files: ['src/TaskCard.tsx'] },
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -208,7 +234,11 @@ describe('kolejka zadań', () => {
       const cli = (...args: string[]) => spawnSync(process.execPath, [new URL('./cli.ts', import.meta.url).pathname, ...args], { encoding: 'utf8' });
       writeFileSync(join(dir, 'plan.json'), JSON.stringify({ files: ['app/a.vue'] }));
       const admitted = cli('queue-admit', '--raw', dir, '--issue', '8', '--plan', join(dir, 'plan.json'), '--limit', '5');
-      assert.deepEqual(JSON.parse(admitted.stdout), { start: false, reason: 'Czeka na #1: wspólne pliki `app/a.vue`.' });
+      assert.deepEqual(JSON.parse(admitted.stdout), {
+        start: false,
+        reason: 'Czeka na #1: wspólne pliki `app/a.vue`.',
+        clash: { issues: [1], files: ['app/a.vue'] },
+      });
       writeFileSync(join(dir, 'prs.json'), JSON.stringify([pr(10, 1, 'OPEN'), pr(11, 4, 'CLOSED'), pr(12, 6, 'OPEN')]));
       assert.deepEqual(
         JSON.parse(cli('queue-release', '--raw', dir, '--limit', '5').stdout),

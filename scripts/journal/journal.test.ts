@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { Assessment } from '../risk/types.ts';
-import { collectIssueTasks, collectLineProblems, collectRecords, factoryIssues, issueOf, stopState } from './collect.ts';
+import { collectIssueTasks, collectLineProblems, collectQueueWaits, collectRecords, factoryIssues, issueOf, queueFileStats, stopState } from './collect.ts';
 import { journalCsv, journalJson, problemsCsv, taskRows } from './export.ts';
-import { lineProblemBlock } from '../workflow/render.ts';
+import { lineProblemBlock, queueWaitBlock } from '../workflow/render.ts';
 import type { PrRecord } from './collect.ts';
 import { decide, parseReady, readyComment, readyRecord, READY_MARKER } from './ready.ts';
 import type { ReadyRecord } from './ready.ts';
@@ -373,5 +373,61 @@ describe('dziennik', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('oczekiwania w kolejce na wspólne pliki', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'factory-queue-waits-'));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  const write = (path: string, value: unknown) => {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), JSON.stringify(value));
+  };
+  const plan = (at: string, wait?: { blocked_by: number[]; files: string[] }) => ({
+    body: `<!-- factory:plan -->\nplan${wait ? `\n${queueWaitBlock({ ...wait, at })}` : ''}`,
+    created_at: at,
+  });
+  write('prs.json', [
+    { number: 30, title: 'a', state: 'MERGED', createdAt: '2026-12-10T12:00:00Z', headRefName: 'factory/21-a' },
+    { number: 31, title: 'b', state: 'OPEN', createdAt: '2026-12-10T09:00:00Z', headRefName: 'factory/20-b' },
+  ]);
+  write('issue-list.json', [{ number: 22, title: 'c', state: 'OPEN', labels: [{ name: 'queued' }], createdAt: '2026-12-10T00:00:00Z' }]);
+  // #21: czekało 2 h na #20 i dostało świeży plan; drugi plan czekał jeszcze 1 h, do PR.
+  write('plans/21.json', [
+    plan('2026-12-10T09:00:00Z', { blocked_by: [20], files: ['e2e/data.json', 'src/Card.tsx'] }),
+    plan('2026-12-10T11:00:00Z', { blocked_by: [20], files: ['e2e/data.json'] }),
+  ]);
+  // #22 wciąż czeka: liczy się do teraz.
+  write('plans/22.json', [plan('2026-12-10T10:00:00Z', { blocked_by: [21], files: ['e2e/data.json'] })]);
+  // #20 nie czekało.
+  write('plans/20.json', [plan('2026-12-10T08:00:00Z')]);
+  const now = '2026-12-10T14:00:00Z';
+
+  it('oczekiwanie kończy następny plan albo PR zadania, a czekające liczy się do teraz', () => {
+    const waits = collectQueueWaits(dir, now);
+    assert.deepEqual(
+      waits.map((w) => [w.issue, w.at.slice(11, 16), w.until?.slice(11, 16), w.hours]),
+      [
+        [21, '11:00', '12:00', 1],
+        [22, '10:00', undefined, 4],
+        [21, '09:00', '11:00', 2],
+      ],
+    );
+  });
+
+  it('pliki, które najdłużej zatrzymywały kolejkę, z liczbą oczekiwań i zadań', () => {
+    assert.deepEqual(queueFileStats(collectQueueWaits(dir, now)), [
+      { file: 'e2e/data.json', waits: 3, tasks: 2, hours: 7 },
+      { file: 'src/Card.tsx', waits: 1, tasks: 1, hours: 2 },
+    ]);
+  });
+
+  it('dziennik i journal.json pokazują oczekiwania', () => {
+    const waits = collectQueueWaits(dir, now);
+    const text = renderJournal([], '2026-12-10 14:00 UTC', { queueWaits: waits });
+    assert.match(text, /## Kolejka\n\n- Oczekiwania na wspólne pliki: 3 \(zadań: 2\), razem 7,0 h, teraz czeka: 1/);
+    assert.match(text, /- `e2e\/data.json`: 7,0 h, oczekiwań 3, zadań 2/);
+    assert.match(renderJournal([], 'teraz'), /## Kolejka\n\n- Brak oczekiwań na wspólne pliki\./);
+    assert.equal((JSON.parse(journalJson([], now, { queueWaits: waits })) as { queueWaits: unknown[] }).queueWaits.length, 3);
   });
 });

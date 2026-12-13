@@ -5,13 +5,14 @@
 //   issues/<issue>.json      data założenia issue: { created_at }
 //   issue-list.json          gh issue list --state all --json number,title,state,labels,createdAt,closedAt
 //   stopped.json             gh issue list --label factory:stopped --state open --json number,body,createdAt (/stop)
-//   plans/<issue>.json       komentarze bota z planem albo blokadą: [{ body }] (zużycie planera i zablokowanej implementacji)
+//   plans/<issue>.json       komentarze bota z planem albo blokadą: [{ body, created_at }] (zużycie planera i zablokowanej
+//                            implementacji, oczekiwania w kolejce na wspólne pliki)
 //   rounds/<pr>.json         komentarze bota z rundą poprawek: [{ body }] (zużycie recenzji rund odesłanych do implementera)
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROUND_MARKER } from '../workflow/loop.ts';
-import { parseLineProblems } from '../workflow/render.ts';
+import { parseLineProblems, parseQueueWaits, PLAN_MARKER } from '../workflow/render.ts';
 import type { LineProblem } from '../workflow/render.ts';
 import { parseUsageBlocks, sumUsage } from '../workflow/usage.ts';
 import type { Usage } from '../workflow/usage.ts';
@@ -249,4 +250,78 @@ export function collectRecords(dir: string): PrRecord[] {
       if (latest) record.ready = latest;
       return record;
     });
+}
+
+/** Oczekiwanie zadania w kolejce na wspólne pliki, z blokiem `factory:queue-wait` z komentarza planu. */
+export interface QueueWaitRecord {
+  issue: number;
+  blockedBy: number[];
+  files: string[];
+  at: string;
+  /** Koniec oczekiwania: następny plan zadania albo jego PR; brak, gdy zadanie nadal czeka. */
+  until?: string;
+  hours: number;
+}
+
+const hoursBetween = (from: string, to: string) => Math.max(0, (Date.parse(to) - Date.parse(from)) / 3_600_000);
+
+/**
+ * Oczekiwania jednego zadania z jego komentarzy planu. Oczekiwanie kończy następny komentarz planu (kolejka zwolniła
+ * zadanie i dała mu świeży plan) albo PR zadania (`prStart`); zadanie, które wciąż czeka, liczy się do `now`.
+ */
+export function issueQueueWaits(
+  issue: number,
+  comments: readonly { body?: string; created_at?: string }[],
+  prStart: string | undefined,
+  now: string,
+): QueueWaitRecord[] {
+  const plans = comments
+    .filter((c) => (c.body ?? '').includes(PLAN_MARKER) && typeof c.created_at === 'string')
+    .sort((a, b) => a.created_at!.localeCompare(b.created_at!));
+  return plans.flatMap((comment, index) =>
+    parseQueueWaits(comment.body ?? '').map((wait) => {
+      const until = [plans[index + 1]?.created_at, prStart].filter((t): t is string => !!t && t > wait.at).sort()[0];
+      const record: QueueWaitRecord = { issue, blockedBy: wait.blocked_by, files: wait.files, at: wait.at, hours: 0 };
+      if (until) record.until = until;
+      record.hours = Math.round(hoursBetween(wait.at, until ?? now) * 100) / 100;
+      return record;
+    }),
+  );
+}
+
+/** Oczekiwania w kolejce na wspólne pliki we wszystkich zadaniach fabryki, od najnowszego. */
+export function collectQueueWaits(dir: string, now = new Date().toISOString()): QueueWaitRecord[] {
+  const prStart = new Map<number, string>();
+  for (const pr of factoryPrs(dir)) {
+    const issue = issueOf(pr);
+    if (issue && (!prStart.has(issue) || pr.createdAt < prStart.get(issue)!)) prStart.set(issue, pr.createdAt);
+  }
+  return factoryIssues(dir)
+    .flatMap((issue) => issueQueueWaits(issue, read(join(dir, 'plans', `${issue}.json`), []), prStart.get(issue), now))
+    .sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** Plik, na którym zadania czekały w kolejce: ile oczekiwań, ilu zadań i ile godzin łącznie. */
+export interface QueueFileStat {
+  file: string;
+  waits: number;
+  tasks: number;
+  hours: number;
+}
+
+/** Pliki, które najdłużej zatrzymywały kolejkę, od najdłuższego czasu. */
+export function queueFileStats(waits: readonly QueueWaitRecord[]): QueueFileStat[] {
+  const stats = new Map<string, { waits: number; tasks: Set<number>; hours: number }>();
+  for (const wait of waits) {
+    for (const file of wait.files) {
+      const stat = stats.get(file) ?? { waits: 0, tasks: new Set<number>(), hours: 0 };
+      stat.waits += 1;
+      stat.tasks.add(wait.issue);
+      stat.hours += wait.hours;
+      stats.set(file, stat);
+    }
+  }
+  return [...stats.entries()]
+    .map(([file, s]) => ({ file, waits: s.waits, tasks: s.tasks.size, hours: Math.round(s.hours * 100) / 100 }))
+    .sort((a, b) => b.hours - a.hours || b.waits - a.waits || a.file.localeCompare(b.file));
 }

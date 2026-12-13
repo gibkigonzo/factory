@@ -62,6 +62,37 @@ export function blockedReasonBlock(blocked: BlockedReason): string {
   return `<!-- factory:blocked-reason ${safeJson({ ...blocked, reason: blocked.reason.replace(/\s+/g, ' ').trim() })} -->`;
 }
 
+/**
+ * Oczekiwanie w kolejce na wspólne pliki: zadanie z planem czeka na zadania `blocked_by`, bo dzielą pliki `files`.
+ * Dziennik liczy z tych bloków, które pliki najdłużej zatrzymują kolejkę.
+ */
+export interface QueueWait {
+  blocked_by: number[];
+  files: string[];
+  at: string;
+}
+
+const QUEUE_WAIT_BLOCK = /<!-- factory:queue-wait (\{.*?\}) -->/gs;
+
+export function queueWaitBlock(wait: QueueWait): string {
+  return `<!-- factory:queue-wait ${safeJson(wait)} -->`;
+}
+
+export function parseQueueWaits(text: string): QueueWait[] {
+  return [...text.matchAll(QUEUE_WAIT_BLOCK)].flatMap((m) => {
+    try {
+      const value = JSON.parse(m[1]!) as Partial<QueueWait>;
+      const numbers = Array.isArray(value.blocked_by) && value.blocked_by.every((n) => Number.isInteger(n) && n > 0);
+      const paths = Array.isArray(value.files) && value.files.every((f) => typeof f === 'string' && f.length > 0);
+      return numbers && paths && value.files!.length > 0 && typeof value.at === 'string' && !Number.isNaN(Date.parse(value.at))
+        ? [{ blocked_by: value.blocked_by!, files: value.files!, at: value.at }]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 export function parseBlockedReasons(text: string): BlockedReason[] {
   return [...text.matchAll(BLOCKED_BLOCK)].flatMap((m) => {
     try {
@@ -247,6 +278,7 @@ export function planComment(
   usage: readonly Usage[] = [],
   waiting?: keyof typeof WAITING,
   at = new Date().toISOString(),
+  clash?: { issues: number[]; files: string[] },
 ): string {
   const decision = plan.decision === 'planned' && waiting ? WAITING[waiting] : (DECISIONS[plan.decision] ?? plan.decision);
   const lines = [PLAN_MARKER, `## Plan fabryki: ${decision}`, '', plan.summary, ''];
@@ -265,6 +297,9 @@ export function planComment(
   if (note) lines.push('', `_${note}_`);
   // Okno na dyskusję o planie jest wtedy, gdy plan czeka; plan, który od razu idzie do implementera, poprawia /change w PR.
   if (plan.decision === 'planned' && waiting) lines.push('', `_${STEER}_`);
+  if (plan.decision === 'planned' && waiting === 'queue' && clash?.issues.length && clash.files.length) {
+    lines.push('', queueWaitBlock({ blocked_by: clash.issues, files: clash.files, at }));
+  }
   if (plan.line_problem?.trim()) lines.push('', lineProblemBlock({ stage: 'plan', problem: plan.line_problem, at }));
   if (plan.convention_gap?.trim()) lines.push('', conventionGapBlock({ stage: 'plan', gap: plan.convention_gap, at }));
   if (plan.decision === 'blocked') {

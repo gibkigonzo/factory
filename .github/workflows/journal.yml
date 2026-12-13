@@ -159,7 +159,7 @@ jobs:
               | jq -s . > "$RAW/events/$ISSUE.json"
             gh api "repos/$GH_REPO/issues/$ISSUE" --jq '{created_at}' > "$RAW/issues/$ISSUE.json"
             gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments" \
-              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- factory:plan -->") or contains("<!-- factory:blocked -->"))) | {body}' \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- factory:plan -->") or contains("<!-- factory:blocked -->"))) | {body, created_at}' \
               | jq -s . > "$RAW/plans/$ISSUE.json"
           done
           {

@@ -152,7 +152,7 @@ Fabryka niczego nie scala sama. Poziom porządkuje Twoją uwagę: Low to szybki 
 ### Kolejka i limity
 
 - Zadanie dostaje plan dopiero wtedy, gdy zadania, od których zależy, są scalone, a limit zadań naraz (`wip_limit`) ma miejsce. Dzięki temu plan powstaje na aktualnym kodzie.
-- Zadania na tych samych plikach idą po kolei, reszta równolegle. Dzienny limit przebiegów (`daily_runs`) pilnuje kosztu.
+- Zadania na tych samych plikach idą po kolei, reszta równolegle. Dziennik liczy, ile czasu zadania czekały na wspólne pliki i na które. Dzienny limit przebiegów (`daily_runs`) pilnuje kosztu.
 - Etap, który GitHub anulował, zwykle z braku runnera, taśma ponawia raz sama. Drugie przerwanie zgłasza w issue i PR.
 
 ### Zrzuty ekranu i makiety
@@ -172,12 +172,13 @@ evidence:
 
 - W każdym PR skrypt szuka w całym repo powtórzeń kodu i zestawów klas, a recenzent utrzymywalności dostaje te, które wprowadza PR.
 - Co 5 scalonych PR agent przeglądu architektury proponuje najwyżej 3 refaktory jako notatki w backlogu. Nie blokują PR.
+- Przegląd dostaje też gorące pliki kolejki: pliki, przez które zadania szły po kolei, z czasem oczekiwań i rozmiarem. Proponuje ich podział, żeby kolejne zadania mogły iść równolegle.
 - Ten sam przegląd proponuje najwyżej 2 instrukcje (notatki `idea` + `conventions`): nową wytyczną albo wydzielenie części `CLAUDE.md` do pliku z wpisem `guidelines`. Sygnałami są braki wytycznych zgłoszone przez agentów (`convention_gap`), Twoje `/change` i uwagi rund poprawek z ostatnich PR.
 - Ścieżki, które powtarzają się z założenia, projekt wyłącza w `quality.ignore`, zawsze z powodem.
 
 ### Dziennik
 
-Po każdej ocenie ryzyka taśma dodaje w PR komentarz „Gotowe do Twojej decyzji” z poziomem i najważniejszym powodem, a za duża zmiana wraca do podziału. Dziennik w przypiętym issue „Dziennik taśmy” pokazuje rozkład poziomów, rundy poprawek, czas od `ready` do merge'u, koszt na PR, etap i recenzenta oraz problemy taśmy. Statystyki wszystkich zadań, także bez PR, leżą na gałęzi `factory-journal`.
+Po każdej ocenie ryzyka taśma dodaje w PR komentarz „Gotowe do Twojej decyzji” z poziomem i najważniejszym powodem, a za duża zmiana wraca do podziału. Dziennik w przypiętym issue „Dziennik taśmy” pokazuje rozkład poziomów, rundy poprawek, czas od `ready` do merge'u, koszt na PR, etap i recenzenta, oczekiwania w kolejce na wspólne pliki oraz problemy taśmy. Statystyki wszystkich zadań, także bez PR, leżą na gałęzi `factory-journal`.
 
 ## Szczegóły
 
@@ -271,12 +272,13 @@ Narzędzia spoza taśmy, np. aplikacja do prowadzenia projektów, czytają stan 
 - **Koszt etapu:** blok `<!-- factory:usage [{…}] -->` w komentarzu planu, opisie PR, komentarzu rundy albo komentarzu oceny (`stage`, `count`, `cost` w USD, `turns`, `ms`, tokeny, opcjonalnie `name` recenzenta).
 - **Problem taśmy:** blok `<!-- factory:line-problem {"stage", "problem", "at"} -->`.
 - **Plan:** komentarz w issue z `<!-- factory:plan -->` (aktualny jest ostatni od `github-actions[bot]`) i blokiem `<!-- factory:plan-data {"decision", "dependencies", "summary", "size", "expected_level", "decisions"} -->`: `decision` to `planned`, `blocked` albo `split`, `dependencies` to nowe zależności do zatwierdzenia (`name`, `version`, opcjonalnie `ecosystem`), `summary` to podsumowanie planu, `size` szacunek `{lines, files}`, `expected_level` prognoza poziomu (`Low`, `Medium` albo `High`), a `decisions` decyzje planera (`choice`, `reason`, `rejected`). Plany sprzed 6 grudnia 2026 mają tylko `decision` i `dependencies`. Plan czekający na `/approve` ma etykietę `needs-approval`.
+- **Oczekiwanie w kolejce:** plan, który czeka na zadania ze wspólnymi plikami, ma blok `<!-- factory:queue-wait {"blocked_by", "files", "at"} -->`: `blocked_by` to numery issue zadań, na które czeka, a `files` wspólne pliki. Oczekiwanie kończy następny plan zadania albo jego PR.
 - **Pytanie do właściciela:** blok `<!-- factory:question {"stage", "command", "questions", "at"} -->` w komentarzu planu (`stage`: `plan`) albo w komentarzu blokady implementera (`implement`). `questions` to lista `{question, options, recommended}` (`recommended` liczy od 1), a `command` to komenda odpowiedzi: `/plan` w issue albo `/change` w PR. Pytanie czeka na odpowiedź, dopóki issue ma etykietę `question`; aktualne jest najnowsze. Odpowiedź to komentarz z komendą z `command`: litera opcji (`B`), a przy kilku pytaniach numer pytania przed literą (`2B`) albo przed własną odpowiedzią (`2: <tekst>`).
 - **Powód blokady:** każdy komentarz, z którym taśma dodaje etykietę `blocked`, ma blok `<!-- factory:blocked-reason {"stage", "reason", "at"} -->` (`stage`: `queue`, `plan` albo `implement`). Aktualny powód to najnowszy blok w issue.
 - **Brak wytycznej:** blok `<!-- factory:convention-gap {"stage", "gap", "at"} -->` w komentarzu planu, opisie PR albo raporcie (`stage`: `plan`, `implement` albo `review:<perspektywa>`). Notatka z propozycją instrukcji ma znacznik `<!-- factory:conventions -->`.
 - **Ocena ryzyka:** raport `<!-- factory:report -->` w PR z blokiem `<!-- factory:risk-data {"level", "split", "gates", "rules", "top"} -->`: `level` to `Low`, `Medium` albo `High`, `rules` to pięć reguł w stałej kolejności (`rule`, `name`, `level`, `reasons`), `gates` to `pass`, `warn` albo `block`, a `top` to najważniejszy powód. Wybiera go skrypt: blokada bramek, inaczej pierwszy powód pierwszej reguły z poziomem całej oceny, a przy samych Low „Wszystkie reguły dały Low”. Aktualny jest najnowszy raport od `github-actions[bot]`.
 - **Uwagi po pętli:** raport `<!-- factory:report -->` z blokiem `<!-- factory:follow-up [{…}] -->` (`perspective`, `severity`, `issue`, opcjonalnie `file`, `line`, `evidence` i `kind`: `design-system` dla elementu do Design Systemu). Notatka po merge'u ma znacznik `<!-- factory:follow-up-note <numer PR> -->`, notatka `design-system` znacznik `<!-- factory:design-system-note <numer PR> -->`, a zbiorcza notatka z drobiazgami `<!-- factory:follow-up-minor -->`.
-- **Dziennik:** `journal.json` na gałęzi `factory-journal` (`updated`, `stopped`, `tasks`, `cost`, `rows`, `lineProblems`). Wiersz zadania ma `issue`, `pr`, `title`, `state`, `level` i `top` z ostatniej oceny, `rounds`, `readyAt`, `mergedAt`, `cost`, `output`, `stages`, `reviewers` i `usage`.
+- **Dziennik:** `journal.json` na gałęzi `factory-journal` (`updated`, `stopped`, `tasks`, `cost`, `rows`, `lineProblems`, `queueWaits`). Wiersz zadania ma `issue`, `pr`, `title`, `state`, `level` i `top` z ostatniej oceny, `rounds`, `readyAt`, `mergedAt`, `cost`, `output`, `stages`, `reviewers` i `usage`. Oczekiwanie w `queueWaits` ma `issue`, `blockedBy`, `files`, `at`, `until` (brak, gdy zadanie nadal czeka) i `hours`.
 - **Zatrzymanie taśmy:** otwarte issue z etykietą `factory:stopped`.
 
 ### Plugin w Claude Code
