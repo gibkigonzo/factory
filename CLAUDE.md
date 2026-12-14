@@ -10,6 +10,7 @@ Factory to generyczna fabryka oprogramowania oparta na Claude Code, dla stron WW
 ## Prywatność (repo jest publiczne)
 
 - Nie umieszczaj w repo linków do prywatnych dokumentów, rozmów ani artefaktów Claude.
+- Wątek Claude (sesja Claude Code, rozmowa) podajesz tylko identyfikatorem, np. `session_01…`, bez linku. Dotyczy commitów, opisów PR, issue i komentarzy, także stopki z atrybucją.
 - Nie podawaj nazw, ścieżek ani szczegółów prywatnych projektów właściciela. Pisz generycznie, jakiego typu jest projekt, np. „aplikacja webowa z danymi użytkownika” albo „gra w Godot”.
 - Dotyczy to też commitów, issue, PR i komentarzy.
 
