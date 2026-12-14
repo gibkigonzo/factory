@@ -11,3 +11,5 @@ Przed pracą na ścieżkach z wytycznych przeczytaj je: pliki projektu z `guidel
 Gdy właściciel pracuje w sesji nad Design Systemem („robimy Design System”), zacznij od listy otwartych issue z etykietą `design-system`: to elementy wyglądu, które czekają na dodanie w Claude Design. Sesja backlogu je pomija.
 
 Gdy właściciel chce zrobić spece z wielu notatek naraz („sesja backlogu”), użyj spec-writera w trybie sesji backlogu: najpierw lista notatek i pytanie, które pominąć.
+
+Wątek Claude (sesja Claude Code, rozmowa) podajesz w repo tylko identyfikatorem, np. `session_01…`, bez linku: w commitach, opisach PR, issue i komentarzach, także w stopce z atrybucją.
